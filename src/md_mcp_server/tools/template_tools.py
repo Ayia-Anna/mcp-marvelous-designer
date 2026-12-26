@@ -14,6 +14,7 @@ from ..cad.blocks.pleats import folded_mesh
 from ..cad.tension import Grip, Pull, Scale, schedule
 from ..cad.wardrobe import Layer, plan
 from ..ipc_client import BridgeClientManager
+from ..knowledge import Knowledge
 from ..protocol import BridgeRPCError
 from .common import error_result, json_text, ok_result
 
@@ -74,6 +75,7 @@ def register_template_tools(
     build_batch: Callable[..., CallToolResult],
     client: BridgeClientManager,
     connect: Callable[..., CallToolResult] | None = None,
+    knowledge: Knowledge | None = None,
 ) -> None:
     @mcp.tool(
         name="md_plan_tension",
@@ -87,9 +89,20 @@ def register_template_tools(
         grips: list[Grip] | None = None,
     ) -> CallToolResult:
         try:
-            return ok_result(
-                schedule(pulls or [], scales or [], release_groups or [], max_delta_pct, grips)
-            )
+            data = schedule(pulls or [], scales or [], release_groups or [], max_delta_pct, grips)
+            if knowledge:
+                signals = [
+                    key
+                    for key, value in (
+                        ("grips", grips),
+                        ("pulls", pulls),
+                        ("scales", scales),
+                        ("release_groups", release_groups),
+                    )
+                    if value
+                ]
+                data.update(knowledge.hints(signals=signals))
+            return ok_result(data)
         except ValueError as exc:
             return error_result(BridgeRPCError("GEOMETRY_INVALID", str(exc)))
 
@@ -105,7 +118,21 @@ def register_template_tools(
         require_body: bool = False,
     ) -> CallToolResult:
         try:
-            return ok_result(plan(layers, body or {}, unit, prefix, require_body))
+            data = plan(layers, body or {}, unit, prefix, require_body)
+            if knowledge:
+                panel_count = sum(layer.component == "fullness_panel" for layer in layers)
+                for step, layer in zip(data["steps"], layers, strict=True):
+                    signals = [
+                        key
+                        for key in ("attachments", "support_path", "colors", "fabric_presets")
+                        if getattr(layer, key)
+                    ]
+                    if len(layers) > 1:
+                        signals.append("layered")
+                    if panel_count > 1 and layer.component == "fullness_panel":
+                        signals.append("overlapping_panels")
+                    step.update(knowledge.for_draft(layer.component, layer.parameters, signals))
+            return ok_result(data)
         except (ValueError, OverflowError) as exc:
             return error_result(BridgeRPCError("GEOMETRY_INVALID", str(exc)))
 
@@ -113,19 +140,22 @@ def register_template_tools(
         name="md_list_pattern_templates",
         description=(
             "List apparel, drape and home textile blocks. Pass a template name for body and parameter "
-            "fields, measurement definitions, units, defaults and bounds. Offline, read-only."
+            "fields, measurement definitions, units, defaults and bounds. Search md_search_knowledge for methods and symptoms. Offline, read-only."
         ),
     )
     def list_templates(template: str | None = None) -> CallToolResult:
         try:
-            return ok_result(catalog(template))
+            data = catalog(template)
+            if knowledge and template:
+                data.update(knowledge.hints(template))
+            return ok_result(data)
         except ValueError as exc:
             return error_result(BridgeRPCError("GEOMETRY_INVALID", str(exc), code=-32005))
 
     @mcp.tool(
         name="md_build_pattern_template",
         description=(
-            "Draft a sewing prototype from measurements without supplying coordinates. "
+            "Draft a sewing prototype from measurements. Consult md_get_construction_guide for knowledge.ids. "
             "Preview draft.assembly. To settle pieces in support order pass one-based piece_stage and optionally piece_groups. "
             "Keep the same prefix and parameters. Cross-stage seams are added when both endpoints exist. "
             "Inspect and simulate each supported group before continuing. "
@@ -325,6 +355,14 @@ def register_template_tools(
         ):
             return error_result(BridgeRPCError("STALE_TARGET", "Scene changed during preview."))
         data = dict(result.structured_content, draft=info)
+        if knowledge and dry_run:
+            signals = ["role:" + key for key in info["edge_ids"]]
+            if piece_stage or wear_stage or auto_layers or layers:
+                signals.append("stage")
+            if fabric_presets:
+                signals.append("fabric_presets")
+            signals.extend(key for key, value in info.get("arrangement_plan", {}).items() if value)
+            data.update(knowledge.for_draft(wear_stage or template, parameters or {}, signals))
         if not dry_run and info.get("connections"):
             joined = connect(
                 seams=info["connections"],

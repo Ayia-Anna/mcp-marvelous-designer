@@ -32,7 +32,7 @@ def _observe(client, config, instance, revision):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def register_review_tool(mcp, client, config, simulate):
+def register_review_tool(mcp, client, config, simulate, knowledge=None):
     @mcp.tool(
         name="md_review_drape",
         description=(
@@ -88,6 +88,15 @@ def register_review_tool(mcp, client, config, simulate):
             return frames, metrics
 
         def finish(action):
+            if knowledge:
+                signals = set()
+                for obs in report["observations"]:
+                    signals.update(obs.get("warnings", []))
+                    signals.add(obs.get("visibility", {}).get("status", ""))
+                for interval in report["intervals"]:
+                    signals.update(interval["risks"])
+                signals.update(report.get("overall", {}).get("risks", []))
+                report.update(knowledge.hints(signals=signals))
             return multi_image_and_text_result(
                 images,
                 dict(

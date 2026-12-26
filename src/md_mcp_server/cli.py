@@ -45,7 +45,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--toolsets",
         default=None,
-        help="Comma-separated toolsets to register (default: inspect,vision).",
+        help=f"Comma-separated toolsets (default: {','.join(DEFAULT_TOOLSETS)}). "
+        "Authoring includes knowledge. Select knowledge alone for offline retrieval.",
     )
     parser.add_argument(
         "--log-level",

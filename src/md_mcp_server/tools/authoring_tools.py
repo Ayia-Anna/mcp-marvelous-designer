@@ -17,6 +17,7 @@ from ..cad import (
 from ..cad.garment_dsl import _resolve_builtin_fabric_path, validate_internal_shapes
 from ..config import ServerConfig
 from ..ipc_client import BridgeClientManager
+from ..knowledge import Knowledge
 from ..protocol import BridgeRPCError
 from ..vision import render_2d_blueprint_png
 from .common import (
@@ -34,8 +35,9 @@ def register_authoring_tools(
     mcp: MCPServer,
     client: BridgeClientManager,
     config: ServerConfig,
+    knowledge: Knowledge | None = None,
 ) -> None:
-    register_spatial_tools(mcp, client, config)
+    register_spatial_tools(mcp, client, config, knowledge)
 
     @mcp.tool(
         name="md_assign_fabric_preset",
@@ -564,4 +566,4 @@ def register_authoring_tools(
             )
         )
 
-    register_template_tools(mcp, md_build_garment_batch, client, md_add_seamlines)
+    register_template_tools(mcp, md_build_garment_batch, client, md_add_seamlines, knowledge)

@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "techniques": [
+    {
+      "id": "inspection.crossing",
+      "revision": 1,
+      "title": "定位穿插与复核覆盖",
+      "terms": [
+        "穿插",
+        "穿模",
+        "穿体",
+        "露臀",
+        "露屁股",
+        "穿出",
+        "露出",
+        "夹层",
+        "自交",
+        "层间相交",
+        "cloth crossings",
+        "avatar crossings",
+        "intersection",
+        "penetration",
+        "clipping"
+      ],
+      "applies": "初排、模拟和释放后的几何核对",
+      "inputs": [
+        "最新场景版本",
+        "四视图",
+        "横穿位置和涉及的层"
+      ],
+      "steps": [
+        "用 md_check_surface_crossings 分开看布布与布人相交，按坐标定位。无模特时关闭 include_avatar。",
+        "初排穿体先查最宽截面和背面空间，局部外移后复拍。层间横穿先排查缝向、先后关系和内层峰值。",
+        "仅在空白初排允许全场重排。已有稳定层时保留现场，调整新增片并重新分段试算。"
+      ],
+      "check": "观察前后侧及遮挡区，逐层解除临时约束后复测活动姿势。",
+      "fixes": {
+        "后片露臀": "区分起始位置在体内、尺码不足和后片绑定错误，分别核实净空和前后弧长。",
+        "零横穿仍露出": "查缺片、开口或支撑滑移，检查遮盖目标和接触厚度。"
+      },
+      "limit": "薄面横穿检测不含共面重合、接触厚度、邻接共享点及帧间穿越。未检查项不能按零处理。",
+      "related": [
+        "support.anchor",
+        "support.surface",
+        "inspection.views"
+      ],
+      "templates": [],
+      "signals": [
+        "avatar_crossings",
+        "cloth_crossings",
+        "below_target"
+      ],
+      "tools": [
+        "md_check_surface_crossings",
+        "md_capture_views",
+        "md_measure_drape"
+      ]
+    },
+    {
+      "id": "inspection.views",
+      "revision": 1,
+      "title": "复拍、局部覆盖与稳定性",
+      "terms": [
+        "视觉验证",
+        "自动纠错",
+        "覆盖率",
+        "可见性",
+        "复拍",
+        "续算",
+        "不稳定",
+        "裁切",
+        "掉片",
+        "visibility",
+        "drape review",
+        "unstable",
+        "framing",
+        "detached geometry"
+      ],
+      "applies": "需要区分构造缺陷、投影误差和暂未稳定",
+      "inputs": [
+        "同一取景比例与朝向",
+        "可区分的目标色",
+        "前景区域"
+      ],
+      "steps": [
+        "先看世界前右后左四视图，排除裁切、重复相机和前景误判。同色遮挡要换可辨别的观察方法。",
+        "局部目标用相对前景区域，不跨模特照搬旧坐标。丢失片先查连接和支撑。",
+        "仅在允许整场试算时考虑检查点保护的 auto_correct。比较相邻两段与总变化，恢复后也要复拍。"
+      ],
+      "check": "核对 action、最终版本和最后有效图像，检查轮廓、层序及自由边。",
+      "fixes": {
+        "画面变化很大": "固定相机并核对几何漂移，不能直接把像素差解释成布料位移。",
+        "检测不到": "看前景边界与色差，必要时用多视图和几何复核。"
+      },
+      "limit": "自动续算不能重做裁片、保证折向或证明无穿插。",
+      "related": [
+        "inspection.crossing",
+        "inspection.recovery",
+        "inspection.material"
+      ],
+      "templates": [],
+      "signals": [
+        "unreliable_foreground",
+        "possible_clipping",
+        "missing_or_duplicate_views",
+        "possible_detached_geometry",
+        "incomparable_views",
+        "framing_or_silhouette_shift",
+        "excessive_change",
+        "unobservable",
+        "below_target"
+      ],
+      "tools": [
+        "md_review_drape",
+        "md_capture_views",
+        "md_check_surface_crossings"
+      ]
+    },
+    {
+      "id": "inspection.material",
+      "revision": 1,
+      "title": "布纹、抗弯和造型对照",
+      "terms": [
+        "面料",
+        "布纹",
+        "抗弯",
+        "材质",
+        "贴图",
+        "配色",
+        "美术",
+        "光泽",
+        "粒子间距",
+        "硬化",
+        "颜色",
+        "fabric",
+        "grain",
+        "stiffness",
+        "particle distance",
+        "color",
+        "弯曲刚度",
+        "bending"
+      ],
+      "applies": "版型接缝正确后调整垂坠、折棱与视觉层次",
+      "inputs": [
+        "用途和预期手感",
+        "经纬向",
+        "最小结构尺度",
+        "可用面料"
+      ],
+      "steps": [
+        "固定轮廓、缝长和姿态，逐项比较布重、抗弯、屈曲及布纹。软料试收褶，折棱另查撤固化保形。",
+        "核对场景面料索引和实际绑定。给所有角色指定预设或默认项，避免新增片继承上次材料。",
+        "先看主次轮廓与明度，再局部细化网格，重网格后重测。"
+      ],
+      "check": "同尺度正侧背比较褶峰、接头、下坠和运动抖动，分离光照与几何差异。",
+      "fixes": {
+        "褶棱变软": "先区分缺少真实折痕与面料太软，局部细化并复核材料。",
+        "配色不生效": "核实实际面料绑定，规划器里的 colors 只是设计意图。"
+      },
+      "limit": "明度和色数提醒只作提示，不构成审美评分。",
+      "related": [
+        "inspection.views",
+        "volume.crease"
+      ],
+      "templates": [],
+      "signals": [
+        "fabric_presets",
+        "colors"
+      ],
+      "tools": [
+        "md_list_fabrics",
+        "md_assign_fabric_preset",
+        "md_capture_views"
+      ]
+    },
+    {
+      "id": "inspection.recovery",
+      "revision": 1,
+      "title": "操作结果不明时保护现场",
+      "terms": [
+        "超时",
+        "回退",
+        "回滚",
+        "取消",
+        "状态不明",
+        "卡住",
+        "导入失败",
+        "恢复检查点",
+        "timeout",
+        "rollback",
+        "outcome unknown",
+        "stale target"
+      ],
+      "applies": "写入、导入或续算没有得到明确完成状态",
+      "inputs": [
+        "操作标识",
+        "版本",
+        "测试副本和检查点"
+      ],
+      "steps": [
+        "先查操作状态和当前场景，确认主线程与任务是否仍在运行。",
+        "核实期望片数、唯一名称、有效面积、边长及实际绑定。宿主布尔值不足以判断导入是否生效。",
+        "版本变化时重新读取并预览。确认任务停止且目标正确后才考虑恢复，保留要继续编辑的工作副本。"
+      ],
+      "check": "复核片数、连接、当前工程路径和主线程响应。",
+      "fixes": {
+        "模拟超时": "不要并发重试、重载或切换工程，等待任务状态明确。"
+      },
+      "limit": "检查点恢复可能切换到临时工作副本。要保留修改需另存。",
+      "related": [
+        "inspection.views"
+      ],
+      "templates": [],
+      "signals": [],
+      "tools": [
+        "md_get_operation_status",
+        "md_get_scene_summary",
+        "md_get_status"
+      ]
+    }
+  ]
+}

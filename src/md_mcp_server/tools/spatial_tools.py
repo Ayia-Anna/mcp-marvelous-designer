@@ -40,14 +40,17 @@ def sample(client, config, instance, revision, source, reader=vertices):
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def register_spatial_tools(mcp, client, config):
+def register_spatial_tools(mcp, client, config, knowledge=None):
     @mcp.tool(
         name="md_plan_segmented_arc",
         description="Offline plan for a ring of 4..48 independently sewn panels. Supply panel and optional support as ONE explicit pleated_arc sector each (sweep_deg slightly below 360/count). Set pleats.seam_at_ridge to join along the outer fold. For an unpleated band use kind plain, count 1, relief_mm 0. Returns md_place_surface_sheet inputs and unverified seam candidates in assembly order.",
     )
     def plan_arc(panel: Wrap, count: int, support: Wrap | None = None, prefix: str = "Arc"):
         try:
-            return ok_result(segmented_arc(panel, count, support, prefix))
+            data = segmented_arc(panel, count, support, prefix)
+            if knowledge:
+                data.update(knowledge.hints(signals=["form:pleated_arc"]))
+            return ok_result(data)
         except ValueError as exc:
             return error_result(BridgeRPCError("GEOMETRY_INVALID", str(exc)))
 
@@ -112,6 +115,13 @@ def register_spatial_tools(mcp, client, config):
                 visual_review_required=True,
             )
             current()
+            if knowledge:
+                signals = [
+                    key
+                    for key in ("cloth_crossings", "avatar_crossings")
+                    if report[key] and report[key]["triangle_pairs"]
+                ]
+                report.update(knowledge.hints(signals=signals))
             return ok_result(report)
         except BridgeRPCError as exc:
             return error_result(exc)
@@ -207,6 +217,8 @@ def register_spatial_tools(mcp, client, config):
                 warnings=warnings,
             )
             if dry_run:
+                if knowledge:
+                    data.update(knowledge.hints(signals=["form:" + spec.form]))
                 return ok_result(data)
             if preview_id != signature:
                 raise BridgeRPCError(

@@ -647,10 +647,13 @@ async def test_real_stdio_server_handshake_and_tool_call(mock_md_env):
     )
     async with stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as session:
-            await session.initialize()
+            init = await session.initialize()
+            assert "md_search_knowledge" in init.instructions
             tools = await session.list_tools()
-            assert len(tools.tools) == 33
+            assert len(tools.tools) == 35
             assert {
+                "md_search_knowledge",
+                "md_get_construction_guide",
                 "md_measure_drape",
                 "md_plan_segmented_arc",
                 "md_assign_fabric_preset",
@@ -659,6 +662,12 @@ async def test_real_stdio_server_handshake_and_tool_call(mock_md_env):
                 "md_list_pattern_templates",
                 "md_place_surface_sheet",
             } <= {t.name for t in tools.tools}
+            found = await session.call_tool("md_search_knowledge", {"query": "领尖翘起"})
+            key = found.structured_content["results"][0]["id"]
+            guide = await session.call_tool("md_get_construction_guide", {"ids": [key]})
+            call = guide.structured_content["guides"][0]["example_call"]
+            preview = await session.call_tool(call["tool"], call["arguments"])
+            assert key in preview.structured_content["knowledge"]["ids"]
             reply = await session.call_tool("md_get_scene_summary", {}, read_timeout_seconds=5)
             assert not reply.is_error
             assert reply.structured_content["pattern_count"] == 2

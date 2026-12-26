@@ -1,0 +1,622 @@
+{
+  "schema_version": 1,
+  "techniques": [
+    {
+      "id": "assembly.sequence",
+      "revision": 1,
+      "title": "按支撑关系安排分层",
+      "terms": [
+        "分层",
+        "里外",
+        "先后模拟",
+        "先后顺序",
+        "叠穿",
+        "组装",
+        "多层",
+        "layering",
+        "assembly",
+        "piece stage",
+        "穿衣顺序",
+        "逐件",
+        "按顺序",
+        "inside out",
+        "dressing order"
+      ],
+      "applies": "多个独立件或同件中的可分离纸样",
+      "inputs": [
+        "最终受力边",
+        "遮盖关系",
+        "已稳定部件及原状态"
+      ],
+      "steps": [
+        "从需要独立站稳的支撑件开始。参与闭合的嵌片和主体同组，两袖可同组平衡拉力。",
+        "独立组件用 md_plan_layers。组合先选 wear_stage，单件看 draft.assembly，再按 piece_stage 从 1 逐组试穿并复拍。",
+        "同一模板各阶段保持前缀、量体、参数与分组一致。连续布料按路径和释放顺序处理。"
+      ],
+      "check": "每加一组都检查原有内层、配重、覆盖和缝线方向，再决定是否继续。",
+      "fixes": {
+        "内外穿插": "只在持续包覆的位置临时分层。交叉和翻折按局部上下关系摆放，最后恢复原状态再算。",
+        "整件下滑": "检查缺失的支撑组和外层重量，把参与承重的部件提前。"
+      },
+      "limit": "分步创建仍会整场求解。已有稳定层时勿全局重排。",
+      "related": [
+        "assembly.join",
+        "support.release",
+        "inspection.crossing"
+      ],
+      "templates": [],
+      "signals": [
+        "layered",
+        "stage",
+        "cloth_crossings"
+      ],
+      "tools": [
+        "md_plan_layers",
+        "md_build_pattern_template",
+        "md_simulate_drape",
+        "md_capture_views"
+      ]
+    },
+    {
+      "id": "assembly.join",
+      "revision": 1,
+      "title": "分段接合与同面叠缝",
+      "terms": [
+        "缝合",
+        "缝线",
+        "缝向",
+        "接缝",
+        "局部缝",
+        "缝反",
+        "扭拧",
+        "叠缝",
+        "seam",
+        "stitching",
+        "sewing",
+        "turned"
+      ],
+      "applies": "相邻纸样或独立组件接到既有支撑边",
+      "inputs": [
+        "唯一片名",
+        "空闲边及真实弧长",
+        "端点走向"
+      ],
+      "steps": [
+        "局部连接先用 edge_splits 分直边，改拓扑后重查 edge_ids、实际轮廓与弧长。",
+        "沿材料逐端追踪同侧对应点。逆时针对接通常首对尾，同面覆盖可能首对首。",
+        "跨阶段同组件由模板连接。跨组件按 support_index 和 external_seams 复核后另加缝，首次模拟前接好。"
+      ],
+      "check": "隔离每层，检查有无跨身缝、重复缝及反向拉扯。",
+      "fixes": {
+        "接缝扭转": "先查左右、首尾与内外片，放量不能修复方向错误。",
+        "边长不匹配": "核对实际缝长及有意吃量。只对设计要收缩的边允许抽褶。"
+      },
+      "limit": "端点配对不能设置 Turned 缝型。已占边仅在明确设计共边的构造中复用。",
+      "related": [
+        "assembly.sequence",
+        "volume.gather"
+      ],
+      "templates": [],
+      "signals": [
+        "attachments",
+        "seam"
+      ],
+      "tools": [
+        "md_inspect_pattern",
+        "md_list_seamlines",
+        "md_add_seamlines"
+      ]
+    },
+    {
+      "id": "assembly.sleeve",
+      "revision": 1,
+      "title": "袖窿与袖山配合",
+      "terms": [
+        "袖型",
+        "装袖",
+        "袖子",
+        "袖山",
+        "袖窿",
+        "腋下",
+        "袖笼",
+        "sleeve",
+        "sleeve cap",
+        "armhole"
+      ],
+      "applies": "已有衣身接独立袖或调整袖山",
+      "inputs": [
+        "单侧前后袖窿总弧长",
+        "上臂净围与松量",
+        "袖长与袖口围"
+      ],
+      "steps": [
+        "先合肩侧、稳定袖窿。独立袖以 armhole 输入单侧总弧长，联算时由衣身提供。",
+        "单片袖展开全宽为 upper_arm 加 arm_ease，中心线两侧各取一半。比较 sleeve_cap 和单侧袖窿弧长，前袖山接前片，镜像后按穿着者左右核验后片。",
+        "袖底先闭合，稳定后再接袖口。"
+      ],
+      "check": "检查肩点、前后袖山与抬臂时腋下拉纹。",
+      "fixes": {
+        "袖子扭了": "检查 cap_front 与 cap_back、袖下接缝及模特手臂朝向。",
+        "袖山不匹配": "复量袖窿，联调上臂松量与袖长，不强制开放宽松缝长检查。"
+      },
+      "limit": "平面弧长相等不保证活动量或袖山造型。",
+      "related": [
+        "assembly.cuff",
+        "shaping.balance"
+      ],
+      "templates": [
+        "sleeve",
+        "top",
+        "sailor_blouse",
+        "jacket"
+      ],
+      "signals": [
+        "role:SleeveR",
+        "param:armhole"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_inspect_pattern"
+      ],
+      "preview": {
+        "component": "sleeve",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "assembly.cuff",
+      "revision": 1,
+      "title": "窄带收口与独立袖口",
+      "terms": [
+        "袖口",
+        "袖克夫",
+        "袖头",
+        "包边带",
+        "袖箍",
+        "cuff",
+        "wristband"
+      ],
+      "applies": "需要独立窄带稳定开口或承托附片",
+      "inputs": [
+        "闭合围长",
+        "通过部位的最大尺寸",
+        "带高"
+      ],
+      "steps": [
+        "先量末端缝长及手掌能否通过，决定是否另设开口。",
+        "独立带沿上口接袖端，再闭合带侧。带高计入成衣总长，若要保持总长应先扣除。",
+        "袖口需要蓬量时，增加主体侧布量并按目标围长收口。"
+      ],
+      "check": "看末端净空、带边外翻及弯肘后的滑移。",
+      "fixes": {
+        "袖口套错层": "先稳定袖筒，确认带子在正确的一端和相应布面。"
+      },
+      "limit": "独立 sleeve 的 cuff 表示末端围长。只有带袖口组件的模板才自动另裁带片。",
+      "related": [
+        "volume.return",
+        "assembly.sleeve"
+      ],
+      "templates": [
+        "sailor_blouse",
+        "sleeve"
+      ],
+      "signals": [
+        "role:CuffR",
+        "param:cuff_height"
+      ],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "sailor_blouse",
+        "parameters": {
+          "cuff": 230,
+          "cuff_height": 36
+        }
+      },
+      "default_for": [
+        "sailor_blouse"
+      ]
+    },
+    {
+      "id": "assembly.stand",
+      "revision": 1,
+      "title": "领座、翻领和外口展量",
+      "terms": [
+        "领座",
+        "翻领",
+        "衬衣领",
+        "衬衫领",
+        "立领",
+        "领子",
+        "领尖",
+        "collar",
+        "collar stand",
+        "turnover",
+        "领口",
+        "neckline"
+      ],
+      "applies": "贴颈支撑与外翻层需要分开控制",
+      "inputs": [
+        "前后领口各自弧长",
+        "领座高",
+        "翻折深度与展量"
+      ],
+      "steps": [
+        "稳定肩颈后分别按前后领口缝长建座，拼合两端并核对后中。",
+        "fall_depth 控制另裁翻领深度，fall_spread 给翻领外口增加长度，collar_flare 改变座的外弧。",
+        "预留附件时直领座取 collar_flare 为零，按承重边设 mount_width，翻领两侧连接并保留中心。"
+      ],
+      "check": "从正侧背核对后颈、左右领尖、翻向和内层厚度。",
+      "fixes": {
+        "领尖翘起": "先移开顶住领尖的垂片或结面，核对局部层序与外口余量，解除临时约束后复查。",
+        "后领竖立": "检查座高、外口余量、翻领初始方向和折痕。"
+      },
+      "limit": "领座与分裁翻领的连接不自动建立原生整烫折角。",
+      "related": [
+        "assembly.mount",
+        "assembly.lapel",
+        "volume.crease"
+      ],
+      "templates": [
+        "collar",
+        "top"
+      ],
+      "signals": [
+        "role:CollarFront",
+        "role:FallFront",
+        "param:fall_depth"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_capture_views"
+      ],
+      "preview": {
+        "component": "collar",
+        "parameters": {
+          "fall_depth": 54,
+          "fall_spread": 30
+        }
+      }
+    },
+    {
+      "id": "assembly.yoke",
+      "revision": 1,
+      "title": "方背领片与 V 形嵌片",
+      "terms": [
+        "方背领",
+        "水手领",
+        "海军领",
+        "披肩领",
+        "方领片",
+        "后育克",
+        "领片",
+        "嵌片",
+        "胸挡",
+        "V领",
+        "V形",
+        "sailor collar",
+        "bib",
+        "yoke",
+        "v neck",
+        "inset"
+      ],
+      "applies": "需要区分垂落领片和固定拼色区域",
+      "inputs": [
+        "肩上可用宽度",
+        "后片深度",
+        "前领深与省尖位置"
+      ],
+      "steps": [
+        "需要自由翻动时 sailor_inset 取 0，先稳定衣身，再将两前翼和后领片按颈线与肩部装配。",
+        "固定拼片取 1，后育克和前 V 片替换衣身的一部分，和衣身同组。",
+        "保留袖窿和肩端净距，检查 V 尖避开腰省，后片不侵入袖窿。"
+      ],
+      "check": "确认后片连续、前翼在衣身外，装饰线与边缘保持均匀间距。",
+      "fixes": {
+        "领片穿胸": "检查前翼缝向和起始位置，按支撑顺序重放外片。仅需平面拼色时改用嵌片。"
+      },
+      "limit": "两种做法改变拓扑。引导线不会自动生成织带。",
+      "related": [
+        "assembly.sequence",
+        "assembly.cuff",
+        "inspection.material"
+      ],
+      "templates": [
+        "sailor_blouse"
+      ],
+      "signals": [
+        "role:SailorV",
+        "role:SailorBib",
+        "param:sailor_inset"
+      ],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "sailor_blouse",
+        "parameters": {
+          "sailor_inset": 1
+        }
+      }
+    },
+    {
+      "id": "assembly.lapel",
+      "revision": 1,
+      "title": "串口与驳头翻折",
+      "terms": [
+        "翻驳领",
+        "驳头",
+        "驳领",
+        "翻驳线",
+        "串口",
+        "平驳领",
+        "驳口",
+        "lapel",
+        "rever",
+        "notched collar",
+        "gorge",
+        "roll line"
+      ],
+      "applies": "需要独立控制折点、前襟搭量与后领",
+      "inputs": [
+        "颈肩点",
+        "驳折深度",
+        "驳宽",
+        "搭量"
+      ],
+      "steps": [
+        "按 break_depth 定折点，保持 lapel_width 与 overlap 有足够间距。",
+        "cut_on 保持前片连续，按 roll 引导线预翻。seamed 将驳头沿折轴翻出另裁，衣身稳定后装左右驳头。",
+        "把后领弧和两段 gorge 对应到 NotchCollar，装领后检查串口接续。"
+      ],
+      "check": "释放后观察翻折方向、后领贴合和两个驳尖是否对称。",
+      "fixes": {
+        "驳领竖起来": "查初始翻面和折轴。需要单独模拟时试分裁方案，复查后领与外缘展量。",
+        "驳头塌陷": "先检查折向与接缝，再局部调整抗弯，撤掉固化后复测。"
+      },
+      "limit": "分裁会引入真实缝线。口袋线仅定位，里布和熨烫效果需另做。",
+      "related": [
+        "assembly.facing",
+        "assembly.closure",
+        "volume.crease"
+      ],
+      "templates": [
+        "jacket"
+      ],
+      "signals": [
+        "role:ReverR",
+        "role:NotchCollar",
+        "param:lapel_construction",
+        "param:break_depth",
+        "param:lapel_width"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_inspect_pattern"
+      ],
+      "preview": {
+        "component": "jacket",
+        "parameters": {
+          "lapel_construction": "seamed"
+        }
+      }
+    },
+    {
+      "id": "assembly.facing",
+      "revision": 1,
+      "title": "开襟边缘与挂面",
+      "terms": [
+        "挂面",
+        "贴边",
+        "前襟卷边",
+        "挂里",
+        "门襟贴边",
+        "facing",
+        "understitch"
+      ],
+      "applies": "直开口内侧需要独立贴边",
+      "inputs": [
+        "折点以下有效长度",
+        "挂面宽",
+        "扣径和边距"
+      ],
+      "steps": [
+        "先选开合方式。open 或 buttons 时给 facing_width 留足扣径和里侧净距。",
+        "沿开口同面连接，翻到内侧，再核对自由里口与搭量。"
+      ],
+      "check": "从里面和侧面查有无挂面外露、压坏领尖或顶到扣位。",
+      "fixes": {
+        "挂面翻出": "复查叠缝起止方向与内外布面，再考虑手工压明线或暗缝。"
+      },
+      "limit": "continuous 和 edge_stitches 占用开口边，只保留挂面范围标记。",
+      "related": [
+        "assembly.lapel",
+        "assembly.closure"
+      ],
+      "templates": [
+        "jacket"
+      ],
+      "signals": [
+        "role:FacingR",
+        "param:facing_width"
+      ],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "jacket",
+        "parameters": {
+          "closure": "open",
+          "facing_width": 48
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "assembly.closure",
+      "revision": 1,
+      "title": "门襟搭量与开合",
+      "terms": [
+        "前襟",
+        "门襟",
+        "纽扣",
+        "扣子",
+        "扣眼",
+        "开合",
+        "漏缝",
+        "开缝",
+        "缝隙",
+        "扣位",
+        "button",
+        "closure",
+        "placket",
+        "gaping",
+        "buttonhole",
+        "button stand"
+      ],
+      "applies": "需要选择开口、固定闭合或可解开的扣件",
+      "inputs": [
+        "搭量",
+        "首末扣边距",
+        "扣径",
+        "受力位置"
+      ],
+      "steps": [
+        "open 保留开口。零搭量时 continuous 将折点以下连缝，edge_stitches 仅在离散位置固定。",
+        "需要真开合时选 buttons 留搭量，扣心至切边至少半扣径再加 5 mm。先核对扣眼线与左右片。",
+        "在 MD 中建立原生扣件、扣眼并逐对配合。"
+      ],
+      "check": "检查扣合受力、两固定点之间的开缝，另验解扣和重新扣合。",
+      "fixes": {
+        "门襟漏缝": "固定点间为自由边。只需永久闭合时改用零搭量连续缝，需开合时保留搭量并换真扣。",
+        "纽扣没扣上": "检查原生对象和配对，不能将标线当作扣件。"
+      },
+      "limit": "当前模板只生成扣位与扣眼引导线，桥不自动创建可开合纽扣。",
+      "related": [
+        "assembly.facing",
+        "assembly.lapel"
+      ],
+      "templates": [
+        "jacket"
+      ],
+      "signals": [
+        "param:closure",
+        "param:overlap",
+        "param:button_count"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_get_status"
+      ],
+      "preview": {
+        "component": "jacket",
+        "parameters": {
+          "closure": "buttons",
+          "overlap": 24,
+          "button_count": 3
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "assembly.mount",
+      "revision": 1,
+      "title": "隐藏短接、垂片与遮盖层",
+      "terms": [
+        "领带",
+        "挂袢",
+        "领结",
+        "短接",
+        "结面",
+        "吊带",
+        "挂饰",
+        "垂饰",
+        "胸前垂片",
+        "肩饰",
+        "领下",
+        "帘头垂饰",
+        "tie",
+        "necktie",
+        "mounted drop",
+        "tab",
+        "pendant"
+      ],
+      "applies": "附件要藏住连接点或避免整圈材料顶起外层",
+      "inputs": [
+        "可承重的空边",
+        "接头宽",
+        "可见落长",
+        "遮盖深度"
+      ],
+      "steps": [
+        "整圈带有净空时先做内层和领座，再放带，最后盖翻领。独立环可用 suspended_band。",
+        "空间不足时选 mounted_drop，按 end_width 预留等长 mount。裁长为 length 加 tab_length，重量交给领座或结构缝。",
+        "按 assembly 的角色交错执行各请求的 piece_stage。先完成衣身至 CollarFront 与 CollarBack，暂缓 FallFront 与 FallBack。",
+        "加入 Drop，按 external_seams 核对实际端点后加缝再模拟。稳定后接可选的 Cover，最后回到原请求加入翻领，盖住接头并还原临时层级。"
+      ],
+      "check": "核对结面向外、左右领尖稳定、后颈无堆积，悬垂端不穿主体。",
+      "fixes": {
+        "领带顶领子": "减小连接厚度或换短接，避免 Cover 与翻领挤在同层。",
+        "小件掉落": "确认跨组件接缝已经实际建立，不将重量交给自由尖角。"
+      },
+      "limit": "短接和凸起结面是固定结构。示例规划不会自动加跨组件缝，也不产生真结。",
+      "related": [
+        "assembly.stand",
+        "support.thread",
+        "assembly.join"
+      ],
+      "templates": [
+        "mounted_drop",
+        "suspended_band",
+        "collar",
+        "top"
+      ],
+      "signals": [
+        "role:Drop",
+        "role:Cover",
+        "param:mount_width",
+        "param:tab_length"
+      ],
+      "tools": [
+        "md_plan_layers",
+        "md_add_seamlines",
+        "md_check_surface_crossings"
+      ],
+      "stage_layers": [1, 1, 1, 2, 2, 1],
+      "layers": [
+        {
+          "component": "top",
+          "parameters": {
+            "mount_width": 32,
+            "fall_depth": 48
+          },
+          "placement": "auto"
+        },
+        {
+          "component": "mounted_drop",
+          "placement": "attached",
+          "parameters": {
+            "end_width": 32,
+            "tab_length": 18,
+            "cover_ease": 7
+          },
+          "attachments": [
+            {
+              "support_index": 1,
+              "support_role": "CollarFront",
+              "support_edge": "mount",
+              "role": "Drop",
+              "edge": "attachment",
+              "pairing": "start_to_start"
+            }
+          ]
+        }
+      ],
+      "default_for": [
+        "mounted_drop",
+        "suspended_band"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,586 @@
+{
+  "schema_version": 1,
+  "techniques": [
+    {
+      "id": "volume.gather",
+      "revision": 1,
+      "title": "长边吃入短边",
+      "terms": [
+        "抽褶",
+        "抽皱",
+        "收褶",
+        "褶边",
+        "荷叶边",
+        "花边",
+        "吃量",
+        "放量",
+        "帘头",
+        "窗帘",
+        "gather",
+        "gathers",
+        "gathered",
+        "ruffle",
+        "curtain",
+        "fullness"
+      ],
+      "applies": "承重边长度固定，接合处需要软褶",
+      "inputs": [
+        "支撑边实长",
+        "倍率",
+        "自由落长",
+        "布纹"
+      ],
+      "steps": [
+        "先量接收边并按相同分区做对应记号。裁片接合长等于 support_length 乘 fullness。",
+        "只需要根部收量时 spread_deg 取零。需下缘再展开时单独加展角。",
+        "有固定带时核对带子承重，跨组件需在空边上声明相同倍率并核对 external_seams。窗帘按轨长除片数后逐片放量。"
+      ],
+      "check": "对齐中心和两端，检查没有把吃量推到一侧、拉低支撑边或缝住自由边。",
+      "fixes": {
+        "抽褶不均": "细分接收边，按区段配长。先确认端点，再查粒子间距与布料抗弯。",
+        "腰带下坠": "检查累计布重、支撑围长和松量，逐层释放。"
+      },
+      "limit": "整边均匀抽缩无法指定峰谷方向或局部褶位。",
+      "related": [
+        "volume.radial",
+        "volume.overlay",
+        "support.elastic"
+      ],
+      "templates": [
+        "fullness_panel",
+        "curtain"
+      ],
+      "signals": [
+        "param:fullness",
+        "param:top_band"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_plan_layers",
+        "md_add_seamlines"
+      ],
+      "preview": {
+        "component": "fullness_panel",
+        "parameters": {
+          "support_length": 320,
+          "length": 135,
+          "fullness": 1.55,
+          "top_band": 26
+        }
+      }
+    },
+    {
+      "id": "volume.radial",
+      "revision": 1,
+      "title": "保留内弧，扩大自由边",
+      "terms": [
+        "扇形",
+        "鱼尾",
+        "放射",
+        "展开",
+        "伞裙",
+        "圆裙",
+        "伞摆",
+        "圆摆",
+        "喇叭袖",
+        "伞形",
+        "波浪边",
+        "荷叶边",
+        "flare",
+        "flounce",
+        "circle skirt",
+        "mermaid",
+        "sector"
+      ],
+      "applies": "从窄接缝向自由端放摆，接缝处可保持平顺",
+      "inputs": [
+        "成品内弧总长",
+        "总圆心角",
+        "片数",
+        "落长"
+      ],
+      "steps": [
+        "先用窄段验证接合位置。圆心角用弧度时，内半径等于裁片内弧除以圆心角，外半径加落长。",
+        "独立 fullness_panel 按实际每段分别给 support_length 和 spread_deg。内口不收褶时 fullness 取 1。整圈用 circle_skirt 时 sweep 为整圆比例。",
+        "前后弧长有差别时分别配长。侧边按落长对应，平接处检查合角，弧线改动后重读接合长度。"
+      ],
+      "check": "核对过渡圈活动余量、外摆均匀度和斜裁下垂。",
+      "fixes": {
+        "下摆不够开": "保持支撑弧不变，先调展开角或落长。",
+        "接缝出现尖角": "展开后修顺两片相遇处，再核对弧长与切线。"
+      },
+      "limit": "窄段下接扇片时还要单独缝接。圆弧规模受模板范围和材料方向限制。",
+      "related": [
+        "volume.wave",
+        "volume.gather",
+        "shaping.seat"
+      ],
+      "templates": [
+        "circle_skirt",
+        "fullness_panel"
+      ],
+      "signals": [
+        "param:spread_deg",
+        "param:sweep",
+        "param:hem_band"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_inspect_pattern"
+      ],
+      "preview": {
+        "component": "fullness_panel",
+        "parameters": {
+          "support_length": 310,
+          "length": 170,
+          "spread_deg": 86
+        }
+      },
+      "default_for": [
+        "circle_skirt"
+      ]
+    },
+    {
+      "id": "volume.wave",
+      "revision": 1,
+      "title": "放射状活褶与变长边",
+      "terms": [
+        "活褶",
+        "波浪折叠",
+        "波浪褶",
+        "波浪",
+        "放射褶",
+        "长短摆",
+        "不对称下摆",
+        "扇形袖",
+        "帘幔",
+        "wave folds",
+        "radial folds",
+        "asymmetric hem"
+      ],
+      "applies": "需要自由张开的折口和沿边渐变的落长",
+      "inputs": [
+        "接缝分区",
+        "长短端",
+        "展角",
+        "折口密度"
+      ],
+      "steps": [
+        "先放射展开并修顺上口。用 extra_drop 增加一端落长，guide_count 设置交替定位线。",
+        "先稳定承重弧，临时放开会封住褶口的约束，确认布面再分峰谷。",
+        "长边接长边，短边接短边。延长时顺着侧线延长并重查折线与缝。"
+      ],
+      "check": "看自由边能否打开、相邻片波峰是否接续，撤掉临时硬化后再看。",
+      "fixes": {
+        "褶子挤成一束": "降低初始硬化，减少密度并检查封住褶口的缝。"
+      },
+      "limit": "定位线没有自动压折，非对称片镜像后重查折向。",
+      "related": [
+        "volume.radial",
+        "volume.crease",
+        "support.release"
+      ],
+      "templates": [
+        "fullness_panel"
+      ],
+      "signals": [
+        "param:guide_count",
+        "param:extra_drop"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_capture_views"
+      ],
+      "preview": {
+        "component": "fullness_panel",
+        "parameters": {
+          "support_length": 345,
+          "length": 210,
+          "extra_drop": 64,
+          "spread_deg": 78,
+          "guide_count": 10
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "volume.overlay",
+      "revision": 1,
+      "title": "多层独立自由边",
+      "terms": [
+        "层叠",
+        "蛋糕裙",
+        "多层裙摆",
+        "飞边",
+        "多层袖口",
+        "多层窗帘",
+        "多层",
+        "层层叠叠",
+        "独立下摆",
+        "tiered",
+        "overlapping tiers",
+        "layered ruffles",
+        "重叠下摆",
+        "多层下摆",
+        "层叠下摆",
+        "tiered hem"
+      ],
+      "applies": "要求露出多道各自悬空的边缘",
+      "inputs": [
+        "承重圈",
+        "各层落长",
+        "可见层高",
+        "层间净空"
+      ],
+      "steps": [
+        "先标出每层自由边。多片分别挂同一支撑或挂在内衬不同高度。若要连续拼接轮廓才把上片下沿接下一片。",
+        "共上沿时通常从内长到外短，外层放量须容纳内层峰值，按实际支撑弧逐片配长。",
+        "每层稳定后才叠下一层，需要时暂缩内片，外片就位后逐步恢复。"
+      ],
+      "check": "从侧面数自由边，复查最短层的前后落差、腰带变形和内层可见量。",
+      "fixes": {
+        "层次消失": "检查是否把自由边缝成横接缝，或上层落长过大。",
+        "外层压瘪内层": "先给外层留足横向空间，再比较抗弯与布重。"
+      },
+      "limit": "附片模板只建一片。共边多次连接要核查拓扑，不把已占边当作空闲附件接口。",
+      "related": [
+        "volume.gather",
+        "support.release",
+        "assembly.sequence"
+      ],
+      "templates": [
+        "fullness_panel"
+      ],
+      "signals": [
+        "overlapping_panels"
+      ],
+      "tools": [
+        "md_plan_layers",
+        "md_build_pattern_template",
+        "md_measure_drape"
+      ],
+      "preview": {
+        "component": "fullness_panel",
+        "parameters": {
+          "support_length": 360,
+          "length": 260,
+          "fullness": 1.6
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "volume.return",
+      "revision": 1,
+      "title": "短内衬托起外层回口",
+      "terms": [
+        "南瓜",
+        "泡泡袖",
+        "灯笼袖",
+        "回口",
+        "收口带",
+        "蓬裙",
+        "鼓包",
+        "内翻",
+        "气球裙",
+        "bubble hem",
+        "balloon",
+        "puff sleeve",
+        "return band"
+      ],
+      "applies": "需要下沿向内翻并在指定高度保持体积",
+      "inputs": [
+        "内衬高度",
+        "动作净围",
+        "外层落差",
+        "回口周长"
+      ],
+      "steps": [
+        "先定回口高度和通过尺寸。短内衬或独立带控制支撑，外片略长并适当增加围度。",
+        "内片稳定后在外侧加长片，将自由端引向内层，同向下摆对齐同侧起点。",
+        "若只需缩短周长，可选 return_length 与 return_height 或成品弹性。"
+      ],
+      "check": "底视图检查翻向和内侧堆积，撤支撑后观察回口高度。",
+      "fixes": {
+        "回口成团": "先减小内外长度差，再减围差，检查回卷处网格。",
+        "收口下滑": "增加高度支撑，别只提高收缩强度。"
+      },
+      "limit": "回口带控制长度，不能独立锁定高度。附片预览不含另裁内衬。",
+      "related": [
+        "volume.gather",
+        "support.elastic",
+        "assembly.cuff"
+      ],
+      "templates": [
+        "fullness_panel"
+      ],
+      "signals": [
+        "param:return_length",
+        "param:return_height"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_plan_tension"
+      ],
+      "preview": {
+        "component": "fullness_panel",
+        "parameters": {
+          "support_length": 300,
+          "fullness": 1.6,
+          "length": 245,
+          "return_length": 310,
+          "return_height": 24
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "volume.bias",
+      "revision": 1,
+      "title": "非对称侧抽与交叠下摆",
+      "terms": [
+        "侧抽",
+        "抽褶裙",
+        "斜抽褶",
+        "单侧抽褶",
+        "斜褶",
+        "包裹式",
+        "斜下摆",
+        "交叠",
+        "侧褶",
+        "侧缝抽褶",
+        "ruched",
+        "ruching",
+        "wrap hem",
+        "side gathers",
+        "ruche",
+        "diagonal folds",
+        "侧抽褶",
+        "不对称抽褶"
+      ],
+      "applies": "一侧提起并形成斜向张力，需要遮盖开口",
+      "inputs": [
+        "支撑弧",
+        "提起位置",
+        "左右接收段",
+        "覆盖深度"
+      ],
+      "steps": [
+        "先让内前片、后片与腰带形成支撑，两个斜下摆相向且自由。",
+        "按接收段分配纵向布量，提起侧用 side_fullness，另一侧用 long_fullness，wrap_ease 单独控制横向余量。",
+        "外片按 piece_stage 加入，复核 upper 两段和腰口的共边连接，再逐步解冻。升高交点时仍需覆盖最宽截面。"
+      ],
+      "check": "比较两侧实际吃量、开口位置、活动后覆盖与侧缝。",
+      "fixes": {
+        "只有横褶": "减少两侧同时收缩，拉开两侧收量差。",
+        "斜褶挤在侧边": "适量增加横向余量，调整接收段长度，避免外片过紧。",
+        "开口过大": "降低提起量或增加交叠，复查坐姿。"
+      },
+      "limit": "通用附片应按接收边重新分段。ruched_wrap 的提角、收窄量受臀深与侧长约束。",
+      "related": [
+        "shaping.seat",
+        "volume.gather",
+        "support.release"
+      ],
+      "templates": [
+        "ruched_wrap"
+      ],
+      "signals": [
+        "role:WrapFront",
+        "param:side_fullness"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_check_surface_crossings"
+      ],
+      "preview": {
+        "component": "ruched_wrap",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "volume.pleat",
+      "revision": 1,
+      "title": "定向回折与折量预算",
+      "terms": [
+        "百褶",
+        "褶裥",
+        "单向褶",
+        "刀褶",
+        "工字褶",
+        "箱褶",
+        "对褶",
+        "风琴褶",
+        "顺褶",
+        "折裥",
+        "褶皱",
+        "pleat",
+        "pleats",
+        "box pleat",
+        "knife pleats",
+        "accordion",
+        "pleated",
+        "压褶",
+        "百折",
+        "褶裙"
+      ],
+      "applies": "需要周期、方向和深度可控的布料折回",
+      "inputs": [
+        "成品支撑长",
+        "重复数",
+        "回折深度",
+        "正反面"
+      ],
+      "steps": [
+        "单向回折展开宽等于成品宽加两倍深度乘回折数，箱褶每单元有两次回折。确认折闭状态仍有活动空间。",
+        "先选峰谷方向，跨接缝保持同向用旋转复制，需要折向反转才镜像。",
+        "支撑口可收褶或缝固定回折，保留下端活动。风琴褶用连续上口。"
+      ],
+      "check": "侧面检查折深、后侧撑开和闭合缝相位，复查未固化的形状。",
+      "fixes": {
+        "褶子撑开": "确认支撑缝和回折吃量，再核实最宽处实际余量。",
+        "折向反了": "回到稳定点核对布面和首条谷线，逐个区间修正。"
+      },
+      "limit": "抽量和折深是不同变量。等分三段的特例不能推到全部褶型。",
+      "related": [
+        "volume.crease",
+        "volume.preform",
+        "volume.wave"
+      ],
+      "templates": [
+        "pleated_skirt",
+        "pleat_grid"
+      ],
+      "signals": [
+        "param:pleat_type",
+        "param:waist_finish"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_capture_views"
+      ],
+      "preview": {
+        "component": "pleat_grid",
+        "parameters": {
+          "repeat_count": 5,
+          "pitch": 24,
+          "length": 210
+        }
+      }
+    },
+    {
+      "id": "volume.crease",
+      "revision": 1,
+      "title": "原生折角与端点核对",
+      "terms": [
+        "原生折角",
+        "折线",
+        "压褶",
+        "折痕",
+        "折角",
+        "折叠角度",
+        "山谷折",
+        "褶缝",
+        "褶皱缝合",
+        "pleats fold",
+        "pleats sewing",
+        "fold angle",
+        "crease",
+        "折叠",
+        "折叠线",
+        "山折",
+        "谷折",
+        "mountain fold",
+        "valley fold"
+      ],
+      "applies": "需要 MD 可编辑折线或按组褶缝",
+      "inputs": [
+        "布面朝向",
+        "分段点",
+        "折角和强度读回"
+      ],
+      "steps": [
+        "三段等分方案先用 pleat_grid 建未缝片。上下各 3N 段，内部 3N−1 条线。",
+        "通过 md_capture_views 的 native_folds 核对 endpoints_mm 与 at_boundary_splits。缺失表示未知，必要时在轮廓加分段点。",
+        "在 MD 用 Pleats Fold 横跨选线，核对反向选项和强度。180° 平展，0° 与 360° 方向相反。读回后再按三段成组做 Pleats Sewing。"
+      ],
+      "check": "比较保存前后逐线读回与实际折面，撤去固化后复查。",
+      "fixes": {
+        "折线不生效": "检查是否仍为 180°、强度、布面方向和端点。",
+        "褶缝失败": "检查端点是否只碰到轮廓中段、接收边是否已缝。"
+      },
+      "limit": "当前桥能创建线并读回可用属性，不能保证写入原生折角。勿把预折网格或参考线当成压褶成功。",
+      "related": [
+        "volume.pleat",
+        "volume.preform",
+        "assembly.lapel"
+      ],
+      "templates": [
+        "pleat_grid",
+        "pleated_skirt"
+      ],
+      "signals": [
+        "role:PleatsFront",
+        "param:repeat_count"
+      ],
+      "tools": [
+        "md_capture_views",
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "pleat_grid",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "volume.preform",
+      "revision": 1,
+      "title": "曲面预折与分片闭环",
+      "terms": [
+        "分片",
+        "预折",
+        "环状褶",
+        "褶棱",
+        "灯罩",
+        "弧形帘头",
+        "预折网格",
+        "闭环",
+        "pleated arc",
+        "segmented arc",
+        "ridge"
+      ],
+      "applies": "沿轴放置起伏面或让外棱与接缝对齐",
+      "inputs": [
+        "多高度截面",
+        "轴心",
+        "裁长",
+        "重复数",
+        "起伏深度"
+      ],
+      "steps": [
+        "连续面用 pleated_arc，固定端起伏用 top_scale，沿长度展开区间用 release_fraction。",
+        "分片用 md_plan_segmented_arc 规划每片中心角、接缝和对应支撑片。seam_at_ridge 将片边移到外棱。",
+        "比较上下裁长与实际网格压缩，宽差大时对照扇形展开。导入后重新识别弧边分段。"
+      ],
+      "check": "看闭合处峰谷衔接和上沿高差，检查最凹处净空及撤固化后的稳定性。",
+      "fixes": {
+        "后摆下坠": "比较各片侧边实际长度与支撑位置，检查梯形宽差及片边相位。"
+      },
+      "limit": "几何预折不写入原生折角。release_fraction 是空间比例。整圈方案不适合倾斜轴或直轨。",
+      "related": [
+        "volume.pleat",
+        "support.surface",
+        "inspection.crossing"
+      ],
+      "templates": [],
+      "signals": [
+        "form:pleated_arc"
+      ],
+      "tools": [
+        "md_plan_segmented_arc",
+        "md_place_surface_sheet",
+        "md_measure_drape"
+      ]
+    }
+  ]
+}

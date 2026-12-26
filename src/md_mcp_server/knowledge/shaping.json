@@ -1,0 +1,459 @@
+{
+  "schema_version": 1,
+  "techniques": [
+    {
+      "id": "shaping.balance",
+      "revision": 1,
+      "title": "量体、松量和前后平衡",
+      "terms": [
+        "量体",
+        "身材",
+        "自定义模特",
+        "净尺寸",
+        "合体",
+        "松量",
+        "衣身",
+        "基础版",
+        "肩斜",
+        "比例",
+        "body measurements",
+        "bodice",
+        "ease",
+        "fit",
+        "sizing",
+        "shirt",
+        "衬衣",
+        "衬衫"
+      ],
+      "applies": "根据任意体型或已有内层确定基础尺寸",
+      "inputs": [
+        "净围度",
+        "肩端距离",
+        "前后领弧",
+        "深度和姿态"
+      ],
+      "steps": [
+        "围度按整圈量，垂直深度单量。区分 body 净尺寸与 parameters 款式松量。",
+        "从实际接缝和前后弧长确定材料分配，外层还要容纳内层厚度与动作。",
+        "核对 defaulted_body、unused_body、measurement_source。正式试穿前可用 require_body 拒绝缺少净量。"
+      ],
+      "check": "重点看肩线、胸腰横纹、侧缝垂直度及姿势变化。",
+      "fixes": {
+        "前松后紧": "保留闭合围长，将宽度转给较凸的一面，腰口多余量用省或分割消化。",
+        "尺寸异常": "核对单位、净尺寸与单侧尺寸。定位点数量不能推断体围。"
+      },
+      "limit": "默认量体只作预览。比例差过大时分片重构，不强行套用人体模板。",
+      "related": [
+        "shaping.dart",
+        "shaping.seat",
+        "support.anchor"
+      ],
+      "templates": [
+        "bodice",
+        "dress",
+        "top"
+      ],
+      "signals": [],
+      "tools": [
+        "md_list_pattern_templates",
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "bodice",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "shaping.dart",
+      "revision": 1,
+      "title": "腰省和局部收量",
+      "terms": [
+        "省道",
+        "腰省",
+        "省尖",
+        "收腰",
+        "凸面",
+        "腋下省",
+        "dart",
+        "waist dart",
+        "intake"
+      ],
+      "applies": "容纳凸面后只在邻近窄口收回多余长度",
+      "inputs": [
+        "展开边长",
+        "闭合后目标",
+        "突出点",
+        "省间距"
+      ],
+      "steps": [
+        "算展开腰宽减闭合目标，分摊到实际省数。dart_intake 指单省全宽，dart_spacing 是两省中心距。",
+        "分别确定前后省长，省尖朝向凸面并止于高点前。缝合同一省的两腿，再修顺闭合腰线。",
+        "修改省量后重新量腰口并匹配带子，检查省尖与袖窿或臀深净距。"
+      ],
+      "check": "闭合后比较 flat_waist 和 closed_waist，检查尖角和省根跳台。",
+      "fixes": {
+        "省尖凸起": "减小单省量、移动省尖或分散到分割线，复核省的方向。",
+        "腰口过大": "先查未接合的省腿及实际闭合缝长。"
+      },
+      "limit": "当前边缘省是裁口加省腿缝，不能宣称创建了原生内部省。",
+      "related": [
+        "shaping.transfer",
+        "shaping.panel",
+        "shaping.seat"
+      ],
+      "templates": [
+        "bodice",
+        "skirt",
+        "top",
+        "sailor_blouse"
+      ],
+      "signals": [
+        "param:dart_intake",
+        "param:dart_spacing"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_inspect_pattern"
+      ],
+      "preview": {
+        "component": "bodice",
+        "parameters": {
+          "dart_intake": 14,
+          "dart_spacing": 168
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "shaping.transfer",
+      "revision": 1,
+      "title": "绕突出点转省",
+      "terms": [
+        "胸省",
+        "转省",
+        "省道转移",
+        "侧胸省",
+        "胸点",
+        "bust dart",
+        "dart transfer",
+        "pivot"
+      ],
+      "applies": "需要保留原收量但更换省口位置",
+      "inputs": [
+        "实测胸点高度",
+        "左右胸点间距",
+        "原省宽",
+        "新省口位置"
+      ],
+      "steps": [
+        "以实测胸点为轴，合拢原腰省，在侧缝打开新省。迁移的是夹角，新省口宽度取决于距离。",
+        "shaping 选 side_bust，apex_above_waist 量腰线以上的高度，dart_spacing 对应左右间距，side_entry_ratio 从腰往腋下量。",
+        "沿角平分线退回 apex_setback，核对省腿和闭合后侧缝。"
+      ],
+      "check": "胸点附近应平顺，领线和袖窿未被意外旋转。",
+      "fixes": {
+        "侧缝省口过大": "查转轴、侧缝入口和原省量，避免直接照搬旧省宽。"
+      },
+      "limit": "示例胸点为演示值。实际胸点不可从默认身材推断。",
+      "related": [
+        "shaping.dart",
+        "shaping.panel"
+      ],
+      "templates": [
+        "bodice",
+        "top"
+      ],
+      "signals": [
+        "value:side_bust",
+        "param:apex_above_waist"
+      ],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "bodice",
+        "parameters": {
+          "dart_intake": 16,
+          "shaping": "side_bust",
+          "apex_above_waist": 158
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "shaping.panel",
+      "revision": 1,
+      "title": "分割线吸收省量",
+      "terms": [
+        "分割缝",
+        "公主线",
+        "刀背缝",
+        "双向省",
+        "双头省",
+        "双向收量",
+        "拼色分割",
+        "princess seam",
+        "princess line",
+        "double ended dart"
+      ],
+      "applies": "将收量转为连续曲线，或越过腰线向下放出",
+      "inputs": [
+        "腰省宽",
+        "省位",
+        "上下收放长度",
+        "下摆展量"
+      ],
+      "steps": [
+        "shaping 选 princess，从肩部经过省位拆成中片和侧片，按对应弧段匹配。",
+        "需要腰下放出时选 double_ended，调 lower_dart_length 和 lower_flare，逐段配对。",
+        "检查分割处缝长和切线后再接袖子，复查材料拼接处松紧。"
+      ],
+      "check": "从侧面看胸点过渡和腰下堆积，不能只量总边长。",
+      "fixes": {
+        "侧腰堆布": "拆开比较上、下分割长度，减小局部放量或移动收腰位置。"
+      },
+      "limit": "这里生成真实拼接线。单片内部双尖省需另做。",
+      "related": [
+        "shaping.dart",
+        "assembly.sleeve"
+      ],
+      "templates": [
+        "bodice",
+        "top"
+      ],
+      "signals": [
+        "value:princess",
+        "value:double_ended",
+        "param:lower_dart_length"
+      ],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "bodice",
+        "parameters": {
+          "dart_intake": 14,
+          "shaping": "princess"
+        }
+      },
+      "default_for": []
+    },
+    {
+      "id": "shaping.seat",
+      "revision": 1,
+      "title": "贴合凸面与后弧调节",
+      "terms": [
+        "臀围",
+        "臀部",
+        "后省",
+        "包臀",
+        "后腰",
+        "后臀",
+        "座面",
+        "贴身",
+        "hip ease",
+        "fitted skirt",
+        "seat shaping"
+      ],
+      "applies": "后侧容量较大且上口需贴合",
+      "inputs": [
+        "腰臀整圈",
+        "前后实测弧",
+        "腰至臀深",
+        "活动余量"
+      ],
+      "steps": [
+        "先试无摆量的基础轮廓。保持总臀围时，back_dart_extra 将前弧宽度转给后弧并增加每个后省收量。",
+        "复量前后两条实际下缘，外接片分开配长。收窄末端前保留跨步空间。"
+      ],
+      "check": "比较正侧背覆盖、腰带闭合和坐姿张力。",
+      "fixes": {
+        "后腰空": "确认后片多余量分配在省口，闭省后再量。",
+        "臀部穿出": "先看初排后片净空和缝向，再区分容量不足与物理穿插。"
+      },
+      "limit": "弧长再分配不增加总容量。长窄下围另查步幅或开衩。",
+      "related": [
+        "shaping.dart",
+        "inspection.crossing",
+        "volume.radial"
+      ],
+      "templates": [
+        "skirt",
+        "ruched_wrap"
+      ],
+      "signals": [
+        "param:back_dart_extra",
+        "param:hip_depth"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_check_surface_crossings"
+      ],
+      "preview": {
+        "component": "skirt",
+        "parameters": {
+          "hem_flare": 0,
+          "back_dart_extra": 14,
+          "hip_ease": 30
+        }
+      }
+    },
+    {
+      "id": "shaping.fork",
+      "revision": 1,
+      "title": "前后裆弯与双腿闭合",
+      "terms": [
+        "裤型",
+        "裤子",
+        "长裤",
+        "短裤",
+        "裆深",
+        "裤裆",
+        "裆弯",
+        "裤脚",
+        "trousers",
+        "pants",
+        "crotch"
+      ],
+      "applies": "分腿结构与不对称前后容积",
+      "inputs": [
+        "坐裆深",
+        "臀深",
+        "前后裆伸量",
+        "内长",
+        "单腿脚口围"
+      ],
+      "steps": [
+        "分别量腰到座面和腰到臀峰。用 rise 与 hip_depth 留出转折区。",
+        "前后叉量用 front_extension 与 back_extension 独立控制。先辨左右腿与前后片，再闭合同腿内外侧和裆弧。"
+      ],
+      "check": "检查裆下十字位置、坐姿牵扯与两腿是否交缠。",
+      "fixes": {
+        "裆部勒紧": "复核坐裆深与后裆伸量，勿只放宽脚口。"
+      },
+      "limit": "leg_length 从裆下量起。静态轮廓不保证坐姿与行走。",
+      "related": [
+        "shaping.balance",
+        "assembly.join"
+      ],
+      "templates": [
+        "trousers"
+      ],
+      "signals": [
+        "param:rise"
+      ],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "trousers",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "shaping.support_box",
+      "revision": 1,
+      "title": "软包分面和开放底边",
+      "terms": [
+        "沙发",
+        "扶手",
+        "椅套",
+        "坐垫",
+        "靠垫",
+        "抱枕",
+        "围边",
+        "箱形",
+        "sofa",
+        "cushion",
+        "slipcover",
+        "box cover"
+      ],
+      "applies": "有厚度的物体需要侧围、开放底或封闭底",
+      "inputs": [
+        "顶面宽深",
+        "围边高度",
+        "曲面实际弧长"
+      ],
+      "steps": [
+        "将座、背与扶手按独立承重点分开量。沿顶面按顺序分配前、右、后、左侧围。",
+        "需要封底时用 cushion 连接反向底片。需要罩上去时用 slipcover 下口留空。",
+        "弧形表面按实测弧长分片，在凸面补量、窄端用省或分割收回。"
+      ],
+      "check": "检查四角有无错位、穿面、底部能否套入和模块间滑移。",
+      "fixes": {
+        "角部鼓包": "对照边长与围边高度，区分转角多余量和支撑体厚度。"
+      },
+      "limit": "箱形模板未自动识别曲面、生成填充物或建立压力。",
+      "related": [
+        "shaping.dart",
+        "support.surface"
+      ],
+      "templates": [
+        "cushion",
+        "slipcover"
+      ],
+      "signals": [],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "cushion",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "shaping.cover",
+      "revision": 1,
+      "title": "布罩垂边、缺角与装入口",
+      "terms": [
+        "床品",
+        "床单",
+        "床笠",
+        "被套",
+        "枕套",
+        "罩套",
+        "床上用品",
+        "桌布",
+        "fitted sheet",
+        "bedding",
+        "duvet",
+        "pillowcase",
+        "tablecloth"
+      ],
+      "applies": "平放、包角或双面套入",
+      "inputs": [
+        "支撑面尺寸",
+        "厚度",
+        "垂长或包底量",
+        "装入口"
+      ],
+      "steps": [
+        "平铺用 sheet，每边增加 drop。包角用 fitted_sheet，角缺口深度为 depth 加 tuck，逐角闭合相邻边。",
+        "双面套用 duvet_cover 或 pillowcase，先按宽长加松量，再接三边并留下装入口。"
+      ],
+      "check": "核对缺口与对应角，翻面检查下缘、松量和开口是否可用。",
+      "fixes": {
+        "边缘滑脱": "先核对包底量及支承摩擦，必要时局部增加弹性或独立收口。"
+      },
+      "limit": "对象尺寸放在 parameters。模板不含松紧带、拉链或自动摆放。",
+      "related": [
+        "support.elastic",
+        "shaping.support_box"
+      ],
+      "templates": [
+        "sheet",
+        "fitted_sheet",
+        "duvet_cover",
+        "pillowcase"
+      ],
+      "signals": [],
+      "tools": [
+        "md_build_pattern_template"
+      ],
+      "preview": {
+        "component": "fitted_sheet",
+        "parameters": {}
+      }
+    }
+  ]
+}
