@@ -35,6 +35,8 @@ class Layer(BaseModel):
         "bodice",
         "sleeve",
         "collar",
+        "turnover_collar",
+        "neck_facing",
         "top",
         "sailor_blouse",
         "jacket",
@@ -128,6 +130,12 @@ def _attach(attachments, drafts, draft, assembly, used):
     for link in attachments:
         if link.support_index > len(drafts):
             raise ValueError("Choose a support from an earlier layer.")
+        if (
+            draft["template"] == "turnover_collar"
+            and link.role.endswith("Facing")
+            and drafts[link.support_index - 1]["template"] in {"bodice", "dress"}
+        ):
+            raise ValueError("Attach the load-bearing collar to the body. Keep its Facing free.")
         a, ia, la = _free_edge(
             drafts[link.support_index - 1], link.support_role, link.support_edge, used
         )
@@ -182,7 +190,11 @@ def plan(layers, body, unit, prefix, require_body):
         if placement == "auto":
             placement = (
                 "manual"
-                if (draft["category"] != "apparel" or "Pleats" in roles)
+                if (
+                    draft["category"] != "apparel"
+                    or "Pleats" in roles
+                    or item.component in {"turnover_collar", "neck_facing"}
+                )
                 and not item.arrangement_points
                 else "anchors"
             )
@@ -206,7 +218,13 @@ def plan(layers, body, unit, prefix, require_body):
         request["layers"].update(item.role_layers)
         dims = draft["dimensions_mm"]
         warnings = []
-        if not item.attachments and item.component in ("collar", "sleeve", "mounted_drop"):
+        if not item.attachments and item.component in (
+            "collar",
+            "turnover_collar",
+            "neck_facing",
+            "sleeve",
+            "mounted_drop",
+        ):
             warnings.append(
                 "Standalone piece. Verify independent support or add matching seams to the carrier before release."
             )

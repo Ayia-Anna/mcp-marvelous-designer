@@ -23,6 +23,8 @@ EXPECTED = {
     "bodice": (2, 4),
     "sleeve": (2, 2),
     "collar": (2, 2),
+    "turnover_collar": (4, 6),
+    "neck_facing": (1, 0),
     "top": (6, 14),
     "skirt": (2, 2),
     "trousers": (4, 6),

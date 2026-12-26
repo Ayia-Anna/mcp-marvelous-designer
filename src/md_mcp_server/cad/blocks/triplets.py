@@ -155,14 +155,14 @@ def _seam_candidate(join, names, indices, edges):
     return candidate
 
 
-def bind_candidates(draft):
+def bind_candidates(draft, guide_angles=None):
     """Resolve labels only after each contour and guide list is final."""
     names = {p["ref"]: p["name"] for p in draft["patterns"]}
     indices = {
         role: {label: i for i, label in enumerate(labels)}
         for role, labels in draft["guide_labels"].items()
     }
-    angles = {}
+    angles = dict(guide_angles or {})
     for role, plan in draft["pleat_plans"].items():
         if plan["waist_finish"] != "triplet":
             continue

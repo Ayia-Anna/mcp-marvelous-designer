@@ -225,10 +225,11 @@ async def test_cannot_reset_confirmed_placements():
     client.call.assert_not_called()
 
 
-async def test_catalog_previews_without_host():
+async def test_catalog_previews_without_host(tmp_path):
+    from md_mcp_server.config import ServerConfig
     from md_mcp_server.server import create_server
 
-    server, client = create_server()
+    server, client = create_server(ServerConfig(state_dir=tmp_path))
     try:
         for name in sorted(catalog()["templates"]):
             result = await server.call_tool(

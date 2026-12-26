@@ -2,6 +2,51 @@
   "schema_version": 1,
   "styles": [
     {
+      "id": "style.waisted",
+      "revision": 1,
+      "title": "收腰半圆摆连衣裙",
+      "terms": [
+        "连衣裙",
+        "收腰连衣裙",
+        "收腰裙",
+        "半圆裙摆连衣裙",
+        "后开襟连衣裙",
+        "短袖翻领连衣裙",
+        "分片翻领连衣裙",
+        "fit and flare dress",
+        "half circle dress",
+        "waisted dress"
+      ],
+      "category": "dress",
+      "combination": "combine.arc_waist",
+      "applies": "后中留开口，双层小翻领分左右接入。短袖另接翻折带，收省后的腰线接半圆摆，接缝上覆窄贴带。",
+      "check": "贴带平顺且不承担裙身重量。检查后开口、肩颈、袖口净围和斜向垂落后的下摆。"
+    },
+    {
+      "id": "style.shirt_dress",
+      "revision": 1,
+      "title": "通襟捏褶连衣裙",
+      "terms": [
+        "连衣裙",
+        "衬衫裙",
+        "衬衣裙",
+        "通长对襟连衣裙",
+        "对襟连衣裙",
+        "V 领连衣裙",
+        "泡泡袖连衣裙",
+        "蓬袖连衣裙",
+        "shirt dress",
+        "shirtdress",
+        "v neck dress",
+        "puff sleeve dress",
+        "button front dress"
+      ],
+      "category": "dress",
+      "combination": "combine.tucked_opening",
+      "applies": "V 领通长对襟配连片尖翻领和后领贴边，腰线与袖山分区捏褶，袖口连裁翻回，独立扣饰另装。",
+      "check": "门襟上下延续，腰省和侧胸省共同塑形。抬臂后复查袖山褶量、腰线与两侧领尖。"
+    },
+    {
       "id": "style.balloon",
       "revision": 1,
       "title": "南瓜裙",

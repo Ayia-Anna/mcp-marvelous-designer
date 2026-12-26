@@ -89,6 +89,7 @@ class Draft:
     # Explicit support edges where a second layer shares an existing seam.
     shared_supports: set[tuple[str, str]] = field(default_factory=set)
     pleat_plans: dict[str, dict] = field(default_factory=dict)
+    guide_angles: dict[str, dict[str, int]] = field(default_factory=dict)
     finishing: list[str] = field(default_factory=list)
 
     def add(self, *pieces: Piece) -> None:

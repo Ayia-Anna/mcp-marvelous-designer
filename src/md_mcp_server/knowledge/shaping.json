@@ -3,7 +3,7 @@
   "techniques": [
     {
       "id": "shaping.balance",
-      "revision": 2,
+      "revision": 3,
       "title": "量体、松量和前后平衡",
       "terms": [
         "量体",
@@ -34,6 +34,8 @@
       ],
       "steps": [
         "围度按整圈量，垂直深度单量。区分 body 净尺寸与 parameters 款式松量。",
+        "无定位点时可用 md_fit_darts 的 measure 读取单个直立模特。检查腰胸截面、朝向和被排除的手臂。遇到宽袍、遮挡、显著歪斜或未分开的肢体，指定实际高度和朝向，证据不足则量取净尺寸。",
+        "过胸与过肩胛的表面长度可长于垂高。查看 balance 的前后实长、肩点及回退原因。bodice_length 取两侧前后平均，front_back_balance 为前长减后长，模板在平均值上各加减一半。改变前后平衡后分别复量两段袖窿。",
         "从实际接缝和前后弧长确定材料分配，外层还要容纳内层厚度与动作。",
         "核对 defaulted_body、unused_body、measurement_source。正式试穿前可用 require_body 拒绝缺少净量。"
       ],
@@ -46,6 +48,7 @@
       "limit": "默认量体只作预览。比例差过大时分片重构，不强行套用人体模板。",
       "related": [
         "shaping.dart",
+        "inspection.dart_fit",
         "shaping.seat",
         "support.anchor"
       ],
@@ -57,6 +60,7 @@
       "signals": [],
       "tools": [
         "md_list_pattern_templates",
+        "md_fit_darts",
         "md_build_pattern_template"
       ],
       "preview": {
@@ -66,7 +70,7 @@
     },
     {
       "id": "shaping.dart",
-      "revision": 1,
+      "revision": 2,
       "title": "腰省和局部收量",
       "terms": [
         "省道",
@@ -75,6 +79,12 @@
         "收腰",
         "凸面",
         "腋下省",
+        "省腿",
+        "后肩省",
+        "肩胛省",
+        "曲线省",
+        "shoulder dart",
+        "curved dart",
         "dart",
         "waist dart",
         "intake"
@@ -87,9 +97,12 @@
         "省间距"
       ],
       "steps": [
-        "算展开腰宽减闭合目标，分摊到实际省数。dart_intake 指单省全宽，dart_spacing 是两省中心距。",
+        "先分清松量、侧缝收量和省量。固定展开宽时，闭合净边要扣去各省。用按净腰制版的模板时，增大省量会先放宽纸样，合省后的目标腰围不变。要改成衣腰围应核对净量和 waist_ease。",
+        "dart_intake 指每一个省的全宽，dart_spacing 是左右两省中心距。bodice 和 dress 可分别指定 front_dart_intake、back_dart_intake，显式零表示该面不收腰省。先试直腿，再用 dart_curve 调整两腿中段，相对省口宽计，正值向省内弯。",
+        "肩胛有局部突起时，可在后肩试 back_shoulder_intake 和 back_shoulder_length。back_shoulder_position 从颈肩点沿净肩长计。先合后肩省，再将肩缝内外两段分别对位。先排除姿势与肩斜的影响，遇肩部分割先沿分割线修形。",
         "分别确定前后省长，省尖朝向凸面并止于高点前。缝合同一省的两腿，再修顺闭合腰线。",
-        "修改省量后重新量腰口并匹配带子，检查省尖与袖窿或臀深净距。"
+        "用实际缝合关系确认楔形裁口。曲线省腿量弧长，另量两个省脚的直线间距。两腿有差先检查量法、折向和有无设计吃势，保持原版作对照。没有吃势依据时先合省修顺、复核净边。",
+        "修改省量后重新量腰口并匹配带子，检查省尖与袖窿或臀深净距。接摆时只沿闭合后的可缝净边分段，不跨省腿直缝。"
       ],
       "check": "闭合后比较 flat_waist 和 closed_waist，检查尖角和省根跳台。",
       "fixes": {
@@ -99,21 +112,29 @@
       "limit": "当前边缘省是裁口加省腿缝，不能宣称创建了原生内部省。",
       "related": [
         "shaping.transfer",
+        "inspection.dart_fit",
         "shaping.panel",
         "shaping.seat"
       ],
       "templates": [
         "bodice",
+        "dress",
         "skirt",
         "top",
         "sailor_blouse"
       ],
       "signals": [
         "param:dart_intake",
+        "param:front_dart_intake",
+        "param:back_dart_intake",
+        "param:back_shoulder_intake",
+        "param:dart_curve",
+        "dart_fit",
         "param:dart_spacing"
       ],
       "tools": [
         "md_build_pattern_template",
+        "md_fit_darts",
         "md_inspect_pattern"
       ],
       "preview": {
@@ -126,13 +147,93 @@
       "default_for": []
     },
     {
-      "id": "shaping.transfer",
+      "id": "shaping.tuck",
       "revision": 1,
+      "title": "袖山与腰口的局部捏褶",
+      "terms": [
+        "捏褶",
+        "捏裥",
+        "局部小褶",
+        "袖山小褶",
+        "袖山褶",
+        "袖山捏褶",
+        "袖山打褶",
+        "腰口褶",
+        "腰部捏褶",
+        "腰褶",
+        "腰口打褶",
+        "裙腰捏褶",
+        "tuck",
+        "pinch pleat",
+        "localized pleat",
+        "sleeve cap tuck",
+        "pleated sleeve cap",
+        "waist pleat",
+        "waist tuck"
+      ],
+      "applies": "只在指定区间折入余量，保留肩点、前中或其他接合点的位置，让褶下方自由展开。",
+      "inputs": [
+        "接收边逐段实长",
+        "展开边长和计划吃势",
+        "褶位、倒向与锁定深度",
+        "必须留平的区间"
+      ],
+      "steps": [
+        "先对齐两侧端点和中间控制点。袖山按肩点分前后，腰口按前中、侧缝和后中分区，避开搭门和腋下。",
+        "在每个区间用展开缝长减接收长，再扣除计划保留的吃势，得到可折入量。无余量时先展开放量。单向折回的两条等长折入段各占该褶收量的一半。",
+        "在两折脚和折返处给根边分段。先自缝同一褶的两条折入段，对齐两折脚，确定倒向。需要控制展开位置时，另加短锁褶线，保留下方自由量。",
+        "从首端沿缝线逐段走到末端，只把闭合后外露的净边接到对应支撑段。重新量前后净长，避免对同一余量再加整段抽褶或弹性收缩。",
+        "先稳住接收边并检查单个褶的开口，左右镜像时复核倒向，再放开约束观察褶根和下方垂坠。"
+      ],
+      "check": "肩点或横缝不偏移，褶量集中在设计区间，点间平段不抽皱，释放后两侧无扭结。",
+      "fixes": {
+        "袖山褶偏向腋下": "分查前后袖山净长、肩点与倒向，把多余长度移回预定区间。",
+        "腰褶拉歪门襟": "复查搭门净宽与首褶位置，恢复平段，在其余区间重新分配收量。",
+        "褶根堆紧": "查折入段是否又接到支撑边，复核短缝密度、网格分辨率与层间净空。"
+      },
+      "limit": "普通袖片与腰片预览不自动增加局部褶量。曲边须按弧长另制分段轮廓，不能直接沿用改版前的边号。",
+      "related": [
+        "assembly.sleeve",
+        "assembly.join",
+        "volume.gather",
+        "volume.triplet",
+        "volume.lock",
+        "inspection.material"
+      ],
+      "templates": [
+        "sleeve",
+        "top",
+        "jacket",
+        "sailor_blouse",
+        "dress",
+        "skirt",
+        "fullness_panel"
+      ],
+      "default_for": [],
+      "tools": [
+        "md_build_garment_batch",
+        "md_inspect_pattern",
+        "md_add_seamlines",
+        "md_list_seamlines",
+        "md_capture_views"
+      ]
+    },
+    {
+      "id": "shaping.transfer",
+      "revision": 2,
       "title": "绕突出点转省",
       "terms": [
         "胸省",
         "转省",
         "省道转移",
+        "部分转省",
+        "分省",
+        "多向转省",
+        "腰胸省共存",
+        "省转褶",
+        "split dart",
+        "partial dart transfer",
+        "slash and spread",
         "侧胸省",
         "胸点",
         "bust dart",
@@ -149,33 +250,42 @@
       "steps": [
         "以实测胸点为轴，合拢原腰省，在侧缝打开新省。迁移的是夹角，新省口宽度取决于距离。",
         "shaping 选 side_bust，apex_above_waist 量腰线以上的高度，dart_spacing 对应左右间距，side_entry_ratio 从腰往腋下量。",
+        "bodice 和 dress 中 transfer_ratio 为转往侧缝的角度份额，零保留腰省，一为全转，中间值同时保留腰省与侧胸省。两省尖分别退离高点，检查省尖之间的布面。核对 side_intake 与 front_waist_intake，两个口宽不可直接相加当作原省量。",
+        "分配到多个出口时用 md_plan_dart_transfer。给平面转轴 apex_mm、原省脚 source_feet_mm，固定脚在前。targets 的 entry_mm 在合省后量，share 总和为一。保留一部分原省时也将它列为目标。按结果的累计转角旋转相邻版段，重查外轮廓和布纹。",
+        "finish 选 dart 缝合省腿，tuck 另定褶向与释放点，gather 按展开后的整段弧长和接收边计算抽量，flare 放开为摆量，panel 将省量并入分割缝。接合边变动时需连带修正配片。",
         "沿角平分线退回 apex_setback，核对省腿和闭合后侧缝。"
       ],
       "check": "胸点附近应平顺，领线和袖窿未被意外旋转。",
       "fixes": {
         "侧缝省口过大": "查转轴、侧缝入口和原省量，避免直接照搬旧省宽。"
       },
-      "limit": "示例胸点为演示值。实际胸点不可从默认身材推断。",
+      "limit": "示例胸点仅用于演示。局部开口计算不负责整片重绘、折叠和接合。侧胸省自动落版须有可信胸点。非对称身体逐侧复核。",
       "related": [
         "shaping.dart",
         "shaping.panel"
       ],
       "templates": [
         "bodice",
+        "dress",
         "top"
       ],
       "signals": [
         "value:side_bust",
+        "param:transfer_ratio",
+        "dart_spread",
         "param:apex_above_waist"
       ],
       "tools": [
-        "md_build_pattern_template"
+        "md_build_pattern_template",
+        "md_plan_dart_transfer",
+        "md_fit_darts"
       ],
       "preview": {
         "component": "bodice",
         "parameters": {
           "dart_intake": 16,
           "shaping": "side_bust",
+          "transfer_ratio": 0.45,
           "apex_above_waist": 158
         }
       },
@@ -183,7 +293,7 @@
     },
     {
       "id": "shaping.panel",
-      "revision": 1,
+      "revision": 2,
       "title": "分割线吸收省量",
       "terms": [
         "分割缝",
@@ -206,20 +316,23 @@
       ],
       "steps": [
         "shaping 选 princess，从肩部经过省位拆成中片和侧片，按对应弧段匹配。",
-        "需要腰下放出时选 double_ended，调 lower_dart_length 和 lower_flare，逐段配对。",
+        "独立衣身需要腰下放出时选 double_ended，调 lower_dart_length 和 lower_flare，逐段配对。接裙时可用 princess，在闭省后的腰线分段对合。",
         "检查分割处缝长和切线后再接袖子，复查材料拼接处松紧。"
       ],
       "check": "从侧面看胸点过渡和腰下堆积，不能只量总边长。",
       "fixes": {
-        "侧腰堆布": "拆开比较上、下分割长度，减小局部放量或移动收腰位置。"
+        "侧腰堆布": "拆开比较上、下分割长度，减小局部放量或移动收腰位置。",
+        "侧摆尖翘": "先核对左右接缝与释放状态，再单独减小腰下展量。复查背部积布和前中高度，不能靠加大腰省代替。"
       },
-      "limit": "这里生成真实拼接线。单片内部双尖省需另做。",
+      "limit": "这里生成真实拼接线。单片内部双尖省需另做。肩部分割与后肩省占用同一段肩线，不叠加。分割片不使用腰省局部修摆。",
       "related": [
         "shaping.dart",
+        "inspection.dart_fit",
         "assembly.sleeve"
       ],
       "templates": [
         "bodice",
+        "dress",
         "top"
       ],
       "signals": [

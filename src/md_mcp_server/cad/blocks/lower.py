@@ -30,7 +30,34 @@ def widths(m):
     return waist, hip, depth
 
 
+def _dress_waist(d: Draft, skirt: Piece, base: str, half: float, y: float):
+    """Walk the closed bodice waist in reverse. Dart legs never support the skirt."""
+    if base + "PanelL" in d.pieces:
+        sections = [(name, "waist") for name in (base + "PanelL", base, base + "PanelR")]
+    else:
+        sections = [
+            (base, edge)
+            for edge in d.pieces[base].edges
+            if edge.startswith("waist") and "dart" not in edge
+        ]
+    labels = ["waist"] if len(sections) == 1 else ["waist_r", "waist_center", "waist_l"]
+    x = half
+    joins = []
+    for label, (role, edge) in zip(labels, reversed(sections), strict=True):
+        x -= d.pieces[role].length(edge)
+        skirt.edge(label, (x, y))
+        joins.append((role, edge, skirt.name, label))
+    if abs(x + half) > 0.01:
+        raise ValueError("Closed waist sections do not match the skirt waist.")
+    return joins
+
+
 def skirt(d: Draft, m: dict) -> None:
+    attached = "Front" in d.pieces
+    waist_joins = []
+    if attached:
+        # The upper suppression ends at the waist. Preserve the original skirt profile.
+        m = dict(m, dart_intake=0)
     waist, hip, depth = widths(m)
     extra = m.get("back_dart_extra", 0)
     length = m["skirt_length"]
@@ -56,14 +83,16 @@ def skirt(d: Draft, m: dict) -> None:
             (flat, length),
         )
         p.edge("side_r", *side[1:])
-        waist_edge(d, p, flat, length, -1, dict(m, dart_intake=intake), depth)
+        if attached:
+            waist_joins.extend(_dress_waist(d, p, name.removeprefix("Skirt"), flat, length))
+        else:
+            waist_edge(d, p, flat, length, -1, dict(m, dart_intake=intake), depth)
         p.edge("side_l", *[(-x, y) for x, y in side[-2::-1]])
         d.add(p)
     d.sew("SkirtFront", "side_r", "SkirtBack", "side_l")
     d.sew("SkirtFront", "side_l", "SkirtBack", "side_r")
-    if "Front" in d.pieces:
-        for base in ("Front", "Back"):
-            d.sew(base, "waist", "Skirt" + base, "waist")
+    for join in waist_joins:
+        d.sew(*join)
     d.metrics.update(
         finished_waist=4 * waist, finished_hip=4 * hip, finished_hem=4 * hip + m["hem_flare"]
     )

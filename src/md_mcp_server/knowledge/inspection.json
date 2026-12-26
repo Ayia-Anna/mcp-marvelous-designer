@@ -2,6 +2,42 @@
   "schema_version": 1,
   "techniques": [
     {
+      "id": "inspection.dart_fit",
+      "revision": 1,
+      "title": "体表量省与试穿后的局部纠错",
+      "terms": [
+        "自动量省", "无定位点量体", "自定义模特省道", "省道诊断", "褶皱反推", "前后长平衡",
+        "省尖起包", "腰上堆布", "前摆高", "前短后长", "局部修摆", "hem balance", "markerless dart fitting", "wrinkle diagnosis",
+        "dart fitting", "bodice balance", "dart tip pucker"
+      ],
+      "applies": "单个直立躯干的合体衣身。无定位点也可使用。先量可见体表，再检验真实试穿结果。",
+      "inputs": ["当前场景版本和世界朝向", "款式松量与要保留的褶区", "试片实际 body 与 parameters"],
+      "steps": [
+        "用 md_fit_darts 的 measure 读取单个模特。世界坐标为毫米，Y 向上。按朝向填 front_xz。查看胸腰截面、排除点、体表纵向带长和两侧峰值，检查是否把手臂、头发或饰品计入。",
+        "体型或姿势难判时可给 waist_y_mm、chest_y_mm、成对的 bust_points_mm 或 scapula_points_mm。肩胛不明显时先不加后肩省。缺失或不对称的峰值、朝向不明及无明确腰弧时补实测，勿将低置信估计当作自动改版依据。",
+        "核对前后弧差和设计松量。按 trial.preview 预览单层基版。先测预排净空，分步穿上，撤去临时固定后短算并续算，分别看正背和两侧。复杂装饰、袖子和覆盖层后加。",
+        "用 review 传回实际参数。确认已稳定才设 settled，确认测区为单层才设 single_layer。用 excluded_zones 排除设计褶与搭门，区名依次为 front 或 back、left 或 right、waist 或 mid 或 chest，以下划线连接。左右按穿着者。",
+        "下口设计在腰线且平直自由时，可传 hem_at_waist 和实际 body.bodice_length，看四区真实下边与目标腰线的高差。共同偏高先查衣长，前后相反先查肩线和前后平衡。接摆、露腰或高低摆不按此规则纠正。",
+        "先核对肩颈过胸和过肩胛的体表长度。若前后都保留腰省、左右走势一致而前后偏差相反，可单独试 balance_trial 中的 hem_balance。正值下放前中、上提后中，各取一半。复核省腿等长、闭省净腰、袖窿、侧缝和自由下摆。整体衣长差与局部修摆量不能直接互换。",
+        "查看覆盖率、间距、局部起伏、相交和邻区。先看 hard_blockers，再看省尖与肩胛局部检查。manual_trials 需要逐项查明干扰因素。can_adjust 仅允许预览试改。一次改一项，保留原版。",
+        "按相同姿势、面料、粒距、松量目标、排除区和释放时长再模拟。传回 baseline，对照间距误差与起伏，并看相邻区和四视图。覆盖降低、局部新夹折、穿插或邻区恶化时回退。"
+      ],
+      "check": "复查肩线、侧缝、腰位、局部尖峰、袖窿和闭省后净缝长。复制试样单独比较。",
+      "fixes": {
+        "下口未覆盖腰线": "先排除设计短款与腰部被卡，再检查前后衣长。缺少布面的截面不能记作零间距。",
+        "省尖附近有棱": "核对省尖位置、实际缝腿、吃势和网格。排除接缝、设计捏褶及多层，确认峰值持续后再试退尖或分省。",
+        "误把手臂算进后背": "对照截面排除点和左右覆盖。腋下轮廓连通时降低测量高度或手动提供可靠尺寸。",
+        "修平下摆后腋下仍有褶": "分别检查袖窿深度、胸围松量、侧省入口和肩斜。一次只改一项。收窄胸围后若出现横向拉纹，撤回该步并检查窿形。",
+        "贴体但仍有横纹": "查实际应变、动作松量和缝长。平滑空隙和接触距离都不能单独确定张力。"
+      },
+      "limit": "只读几何诊断。截面采样可能漏掉斜纹、遮挡和动态紧绷。测量与试改不操作场景。坐姿、极端姿势或非人形支撑先建立独立截面与尺寸依据。",
+      "related": ["shaping.balance", "shaping.dart", "shaping.transfer", "shaping.panel", "inspection.crossing", "inspection.views"],
+      "templates": ["bodice", "dress", "top"],
+      "default_for": [],
+      "signals": ["dart_fit", "dart_review", "param:front_back_balance", "param:hem_balance"],
+      "tools": ["md_fit_darts", "md_build_pattern_template", "md_check_surface_crossings", "md_capture_views", "md_simulate_drape"]
+    },
+    {
       "id": "inspection.crossing",
       "revision": 4,
       "title": "定位穿插与复核覆盖",
@@ -140,7 +176,7 @@
     },
     {
       "id": "inspection.material",
-      "revision": 3,
+      "revision": 4,
       "title": "布纹、抗弯和造型对照",
       "terms": [
         "面料",
@@ -186,7 +222,16 @@
         "particle distance",
         "color",
         "弯曲刚度",
-        "bending"
+        "bending",
+        "领面选料",
+        "袖口选料",
+        "缩率",
+        "碰撞厚度",
+        "抗弯对照",
+        "shrinkage",
+        "collision thickness",
+        "collar fabric",
+        "cuff fabric"
       ],
       "applies": "版型接缝正确后调整垂坠、折棱与视觉层次",
       "inputs": [
@@ -197,7 +242,9 @@
       ],
       "steps": [
         "固定轮廓、缝长和姿态，逐项比较布重、抗弯、屈曲及布纹。软料试收褶，折棱另查撤固化保形。",
-        "用 md_list_fabrics 查本机可用预设。对已加载项用 include_details 读取有单位的厚度及克重。分别核对支撑带、主片和附片绑定，避免新增片继承上一次面料。",
+        "用 md_list_fabrics 开启 include_builtin_presets 查本机可用预设。对已加载项用 include_details 读取有单位的厚度及克重。分别核对支撑带、主片和附片绑定，避免新增片继承上一次面料。",
+        "先用同一基础机织布核对双层翻领、贴边、门襟和袖口。需要支撑时只给目标片换抗弯较高的候选布，观察翻折、首扣与腕口。需要局部捏褶时另试更易弯曲的主体布，保留接收边作对照。",
+        "领面绕领里出现拉扯时，先核实布纹、净缝长、折向及经纬缩率。只在一个方向微调外层有效长度，再看外缘起浪或领里外露是否减轻。分别记录面料厚度、附加碰撞厚度和渲染厚度，无法读回的值在宿主核实。",
         "需要格纹时先定经纬方向、主格距、细线间距和交点配色。用 md_create_plaid_texture 预览，warp 定竖条，weft 定横条，省略 weft 时沿用竖条序列。各方向条宽像素之和为一个循环。根据实物尺度试排，核对重复次数和裁片上的布纹方向。",
         "确认设计后指定新的 output_path 生成 PNG。用 md_list_fabrics 检查共享该索引的所有片，按需分离面料。用 md_set_fabric_texture 换底色贴图，保持物性不变。用 md_capture_views 复核主要接缝、折回处与弧面上的格线。重复纹理本身不能保证裁片间对格。",
         "从同一个已核实净空的初排副本开始。用 md_assign_fabric_preset 只替换待测片，读回实际索引，保留其他片的面料、缩率、折角、纹理和粒距。整套预设同时改变多项属性，不能把差异单独归因于克重。",
@@ -211,19 +258,31 @@
       "fixes": {
         "褶棱变软": "先区分缺少真实折痕与面料太软，局部细化并复核材料。",
         "配色不生效": "核实实际面料绑定，规划器里的 colors 只是设计意图。",
-        "接缝错格": "先核对经纬、纹理比例和起点，优先让主视面和关键接缝处的主线相接。斜裁、开省或抽量时局部难以连续，必要时在 MD 中调整纹理位置。"
+        "贴边透出或发暗": "分别看单层和双层区域。核对布面朝向、透明度、底色与纹理，再用同一不透明基准布作对照。若痕迹仍固定在接合边，检查夹层与相交位置。",
+        "接缝错格": "先核对经纬、纹理比例和起点，优先让主视面和关键接缝处的主线相接。斜裁、开省或抽量时局部难以连续，必要时在 MD 中调整纹理位置。",
+        "换布后翻领变硬": "复查两层绑定、缩率和碰撞间距。先恢复其中一层的基准布，比较翻折线与外圈，分清布性和层间拥挤。"
       },
       "limit": "明度和色数只作提示。面料预设名称、模拟步数和单次成形效果不能保证跨体型或跨尺度复现。网格密度改变时按相交区域和持续性复核，不按相交三角形对数直接排名。",
       "related": [
         "inspection.views",
         "volume.crease",
         "support.release",
-        "inspection.crossing"
+        "inspection.crossing",
+        "assembly.turnover",
+        "shaping.tuck"
       ],
       "templates": [
         "pleat_grid",
         "pleated_skirt",
-        "fullness_panel"
+        "fullness_panel",
+        "turnover_collar",
+        "neck_facing",
+        "sleeve",
+        "top",
+        "jacket",
+        "sailor_blouse",
+        "dress",
+        "skirt"
       ],
       "default_for": [],
       "signals": [

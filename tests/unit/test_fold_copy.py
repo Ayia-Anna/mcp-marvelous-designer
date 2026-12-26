@@ -112,6 +112,8 @@ def trial(tmp_path):
     )
 
     async def run(tool="md_prepare_fold_copy", **kwargs):
+        if tool == "md_inspect_internal_elastic":
+            return await mcp.call_tool(tool, dict(source_path=str(source)) | kwargs)
         return await mcp.call_tool(tool, request | kwargs)
 
     return source, out, request, run
@@ -218,6 +220,184 @@ async def test_authorization_and_publisher_cleanup(trial, tmp_path, monkeypatch)
     monkeypatch.setattr(fold_copy.os, "link", blocked)
     assert (await run(dry_run=False, preview_id=key)).is_error
     assert list(out.parent.iterdir()) == []
+
+
+def elastic_sample(*, enabled=False, ratio=0.85, angle=180, fault=""):
+    def point(x):
+        return mapping(v2Position=(10, struct.pack("<ff", x, 8)))
+
+    points = [point(-32), point(32)]
+    if fault == "extra_point":
+        points.append(point(100))
+    if fault == "coincident":
+        points[1] = points[0]
+    if fault == "nonfinite":
+        points[1] = point(math.nan)
+    line = mapping(
+        iLineType=(4, struct.pack("<i", int(fault == "curve"))),
+        uiStartPointIndex=(5, struct.pack("<I", 0)),
+        uiEndPointIndex=(5, struct.pack("<I", 0 if fault == "loop" else 1)),
+        bEditable=(1, b"\1"),
+        bLockState=(1, bytes([fault == "locked"])),
+        bRubberBand=(1, b"\2" if fault == "flag" else bytes([enabled])),
+        fRubberBandRatio=(6, struct.pack("<f", ratio)),
+        fRubberBandK=(6, struct.pack("<f", 0 if fault == "strength" else 250000)),
+    )
+    shape = mapping(
+        bHole=(1, bytes([fault == "hole"])),
+        bButtonShape=(1, bytes([fault == "button"])),
+        bPartialPropertyExist=(1, bytes([fault == "partial"])),
+        bClosed=(1, bytes([fault == "closed"])),
+        listPoint=records(*points),
+        listLine=records(line, line) if fault == "polyline" else records(line),
+        fInnerRestSineAngle=(6, struct.pack("<f", math.sin(math.radians((angle - 180) / 2)))),
+    )
+    part = mapping(
+        mapElement=mapping(qsNameUTF8=(15, b"Panel")),
+        listInnerShape=records(shape),
+    )
+    accessory = mapping(mapElement=mapping(qsNameUTF8=(15, b"Hardware")))
+    return mapping(
+        mapPatternEditor=mapping(mapPatternList=mapping(listPattern=records(accessory, part)))
+    )[1]
+
+
+@pytest.fixture
+def elastic_trial(trial):
+    source, out, request, run = trial
+    source.write_bytes(project(elastic_sample()))
+    edit = request["edits"][0]
+    edit["expected_line_count"] = 1
+    edit["lines"] = [
+        dict(
+            index=0,
+            elastic=dict(expected_enabled=False, expected_ratio=0.85, enabled=True, ratio=0.65),
+        )
+    ]
+    return source, out, edit["lines"][0], run
+
+
+@pytest.mark.parametrize("ratio", [0.01, 0.85, 0.67891234])
+async def test_inspect_internal_elastic_read_only_and_exact_reuse(elastic_trial, ratio):
+    source, out, edit, run = elastic_trial
+    original = project(elastic_sample(enabled=True, ratio=ratio))
+    source.write_bytes(original)
+    result = await run("md_inspect_internal_elastic", pattern_name="Panel", indices=[0])
+    assert not result.is_error
+    payload = result.structured_content
+    assert payload["pattern_name"] == "Panel" and payload["expected_line_count"] == 1
+    (line,) = payload["lines"]
+    assert line["index"] == 0 and line["expected_enabled"] is True
+    assert line["strength"] == 250000
+    assert struct.pack("<f", line["expected_ratio"]) == struct.pack("<f", ratio)
+    edit["elastic"].update(expected_enabled=True, expected_ratio=line["expected_ratio"])
+    assert not (await run()).is_error
+    assert not out.parent.exists() and source.read_bytes() == original
+    assert list(source.parent.iterdir()) == [source]
+
+
+@pytest.mark.parametrize(
+    "issue", ["curve", "flag", "hole", "ambiguous", "denied", "index", "repeat", "empty", "ratio"]
+)
+async def test_inspection_rejects_unverified_lines(elastic_trial, tmp_path, issue):
+    source, out, _, run = elastic_trial
+    args = dict(pattern_name="Panel", indices=[0])
+    if issue == "denied":
+        args["source_path"] = str(tmp_path / "untrusted.zprj")
+    elif issue == "ambiguous":
+        source.write_bytes(project(sample(duplicate=True)))
+    elif issue in {"index", "repeat", "empty"}:
+        args["indices"] = {"index": [1], "repeat": [0, 0], "empty": []}[issue]
+    else:
+        source.write_bytes(
+            project(elastic_sample(fault=issue, ratio=math.nan if issue == "ratio" else 0.85))
+        )
+    result = await run("md_inspect_internal_elastic", **args)
+    assert result.is_error and not out.parent.exists()
+    if issue == "denied":
+        assert "PERMISSION_DENIED" in result.content[0].text
+
+
+@pytest.mark.parametrize("combined", [False, True])
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_new_copy_preserves_internal_strength_and_other_fields(
+    elastic_trial, combined, enabled
+):
+    source, out, line, run = elastic_trial
+    source.write_bytes(project(elastic_sample(enabled=enabled)))
+    original = source.read_bytes()
+    line["elastic"].update(expected_enabled=enabled, enabled=not enabled)
+    if combined:
+        line.update(expected_angle=180, angle=125)
+    result = await run()
+    assert not result.is_error and not out.parent.exists()
+    plan = result.structured_content
+    assert plan["verified_slots"] == (3 if combined else 2)
+    assert plan["edits"][0]["lines"] == [line]
+    args = dict(dry_run=False, preview_id=plan["preview_id"])
+    assert not (await run(**args)).is_error
+    assert source.read_bytes() == original
+    assert fold_copy._parts(out.read_bytes())[1] == elastic_sample(
+        enabled=not enabled, ratio=0.65, angle=125 if combined else 180
+    )
+    assert (await run(**args)).is_error
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "extra_point",
+        "coincident",
+        "nonfinite",
+        "curve",
+        "loop",
+        "locked",
+        "flag",
+        "strength",
+        "partial",
+        "polyline",
+        "hole",
+        "button",
+        "closed",
+        "old_flag",
+        "old_ratio",
+    ],
+)
+async def test_internal_elastic_requires_verified_straight_open_line(elastic_trial, fault):
+    source, out, line, run = elastic_trial
+    if fault == "old_flag":
+        line["elastic"]["expected_enabled"] = True
+    elif fault == "old_ratio":
+        line["elastic"]["expected_ratio"] = 0.851
+    else:
+        source.write_bytes(project(elastic_sample(fault=fault)))
+    assert (await run()).is_error and not out.parent.exists()
+
+
+async def test_internal_elastic_requires_new_preview_after_ratio_change(elastic_trial):
+    _, out, line, run = elastic_trial
+    preview = (await run()).structured_content
+    line["elastic"]["ratio"] = 0.74
+    result = await run(dry_run=False, preview_id=preview["preview_id"])
+    assert result.is_error and "STALE_TARGET" in result.content[0].text
+    assert not out.parent.exists()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        dict(angle=70),
+        dict(expected_angle=180),
+        dict(elastic=dict(enabled=True, ratio=0.9)),
+        dict(elastic=dict(expected_enabled=False, expected_ratio=0.81, enabled=True, ratio=81)),
+        dict(elastic=dict(expected_enabled=False, expected_ratio=0.81, enabled=True, ratio=0)),
+        dict(elastic=dict(expected_enabled=False, expected_ratio=0.81, enabled=1, ratio=0.9)),
+    ],
+)
+def test_reject_incomplete_or_unbounded_internal_edit(bad):
+    with pytest.raises(ValueError):
+        fold_copy.LineAngle(index=0, **bad)
 
 
 def seam_sample(turned=True, issue=""):

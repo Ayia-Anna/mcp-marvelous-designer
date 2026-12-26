@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import drape, fullness, home, lower, pleats, shaping, styles, triplets, upper
+from . import drape, fullness, home, lower, neckline, pleats, shaping, styles, triplets, upper
 from .draft import Draft
 
 
@@ -80,6 +80,25 @@ STYLE = {
         0, 0, 1, "0 loose sailor collar, 1 stitched V inset and back yoke", "count"
     ),
     "dart_intake": Field(0, 0, 90, "Width removed by each of two darts per panel, zero disables"),
+    "front_dart_intake": Field(
+        0, 0, 90, "Per front dart before transfer. Omit to inherit dart_intake. Zero disables."
+    ),
+    "back_dart_intake": Field(
+        0, 0, 90, "Per back waist dart. Omit to inherit dart_intake. Zero disables."
+    ),
+    "transfer_ratio": Field(
+        1, 0, 1, "Fraction of the front dart angle pivoted to the side in side_bust mode", "ratio"
+    ),
+    "dart_curve": Field(
+        0, -0.2, 0.2, "Leg midpoint bow towards the intake as a fraction of mouth width", "ratio"
+    ),
+    "back_shoulder_intake": Field(0, 0, 45, "Per back shoulder dart opening. Zero disables."),
+    "back_shoulder_length": Field(
+        80, 15, 300, "Back shoulder dart depth perpendicular to its mouth"
+    ),
+    "back_shoulder_position": Field(
+        0.45, 0.2, 0.8, "Dart position on closed shoulder measured from neck", "ratio"
+    ),
     "dart_spacing": Field(180, 30, 900, "Centre-to-centre distance between waist darts"),
     "front_dart_length": Field(95, 20, 450, "Front dart depth measured perpendicular to waist"),
     "back_dart_length": Field(130, 20, 500, "Back dart depth measured perpendicular to waist"),
@@ -98,9 +117,29 @@ STYLE = {
     "lapel_width": Field(78, 25, 230, "Horizontal reach of lapel point from centre front"),
     "overlap": Field(20, 0, 100, "Extension of each front beyond centre"),
     "shoulder_drop": Field(35, 0, 200, "Vertical drop to shoulder tip"),
+    "hem_balance": Field(
+        0,
+        -40,
+        40,
+        "Free waist hem only. Positive lowers front centre and raises back by half each.",
+    ),
+    "front_back_balance": Field(
+        0, -80, 80, "Front shoulder-to-waist length minus back. Split about bodice_length."
+    ),
     "front_neck_depth": Field(95, 10, 450, "Front neck drop"),
+    "front_neck_shape": choice("round", "v"),
+    "neck_partition": choice("whole", "front", "both"),
     "back_neck_depth": Field(28, 5, 250, "Back neck drop"),
     "armhole": Field(420, 90, 2000, "Combined front and back armhole arc on one side"),
+    "front_armhole": Field(
+        0,
+        0,
+        2000,
+        "Front arc from underarm to shoulder. Supply with back_armhole, or leave both zero for equal halves.",
+    ),
+    "back_armhole": Field(
+        0, 0, 2000, "Back arc from underarm to shoulder. Supply with front_armhole."
+    ),
     "sleeve_length": Field(560, 80, 1700, "Sleeve crown to cuff, vertical"),
     "cuff": Field(235, 45, 1500, "Finished cuff circumference"),
     "front_neck": Field(275, 55, 1800, "Full front neckline arc"),
@@ -124,8 +163,8 @@ class Template:
     category: str = "apparel"
 
 
-def garment(description, keys, *builders):
-    fields = BODY | EASE | STYLE
+def garment(description, keys, *builders, **overrides):
+    fields = BODY | EASE | STYLE | overrides
     return Template(description, {k: fields[k] for k in keys.split()}, builders)
 
 
@@ -196,8 +235,12 @@ def styled(description, keys, *builders, **defaults):
 
 DARTS = " dart_intake dart_spacing front_dart_length back_dart_length"
 
-SHAPING = (
-    DARTS + " shaping apex_above_waist apex_setback side_entry_ratio lower_dart_length lower_flare"
+TRANSFER = DARTS + " shaping apex_above_waist apex_setback side_entry_ratio"
+EXTENSION = " lower_dart_length lower_flare"
+SHAPING = TRANSFER + EXTENSION
+BODY_DARTS = (
+    TRANSFER + " front_dart_intake back_dart_intake transfer_ratio dart_curve front_back_balance "
+    "back_shoulder_intake back_shoulder_length back_shoulder_position"
 )
 
 STRIP = dict(
@@ -303,13 +346,47 @@ CATALOG = {
         waist_ease=110,
     ),
     "bodice": garment(
-        "Front and back with optional waist darts", UPPER + SHAPING, upper.bodice, shaping.reshape
+        "Independent waist darts, partial side transfer, back shoulder darts or panel seams. Split front or both neck arcs for collars. A V needs a split front.",
+        UPPER + BODY_DARTS + EXTENSION + " neck_partition front_neck_shape hem_balance",
+        upper.bodice,
+        shaping.reshape,
+        neckline.partition,
     ),
     "sleeve": garment(
-        "Paired set-in sleeves fitted to one armhole arc", SLEEVE + " armhole", upper.sleeves
+        "Paired set-in sleeves fitted to a total or separate front and back arcs",
+        SLEEVE + " armhole front_armhole back_armhole",
+        upper.sleeves,
     ),
     "collar": garment(
         "Two-piece closed stand or flared collar", COLLAR + " front_neck back_neck", upper.collar
+    ),
+    "turnover_collar": Template(
+        "Double-layer turnover with separate halves or continuous pointed collar. Match full body neck arcs. Roll angles are suggestions.",
+        dict(
+            front_neck=STYLE["front_neck"],
+            back_neck=STYLE["back_neck"],
+            collar_layout=choice("split", "continuous"),
+            roll_depth=Field(12, 2, 160, "Neckline to roll guide"),
+            fall_depth=Field(46, 8, 320, "Roll guide to outer edge at centre back"),
+            point_extension=Field(14, 0, 250, "Extra horizontal reach at each front tip"),
+            collar_flare=Field(
+                48, 0, 700, "Extra outer arc across the collar before tip extension"
+            ),
+            roll_angle=Field(
+                255, 0, 360, "Face guide angle. The reverse uses its complement to 360.", "deg"
+            ),
+        ),
+        (neckline.turnover,),
+    ),
+    "neck_facing": Template(
+        "Separate back neck facing matched to an unsplit back arc and shoulder slope",
+        dict(
+            back_neck=STYLE["back_neck"],
+            back_neck_depth=STYLE["back_neck_depth"],
+            facing_width=Field(42, 8, 240, "Depth at centre back and length along each shoulder"),
+            shoulder_drop=Field(12, 0, 180, "Drop over the facing width, not the full shoulder"),
+        ),
+        (neckline.back_facing,),
     ),
     "top": garment(
         "Bodice with fitted sleeves and neck band",
@@ -346,7 +423,13 @@ CATALOG = {
         lower.trousers,
     ),
     "dress": garment(
-        "Sleeveless bodice joined to skirt at waist", UPPER + " " + SKIRT, upper.bodice, lower.skirt
+        "Sleeveless bodice with optional darts or panel seams joined to a skirt along closed waist sections. A V needs a split front neckline.",
+        UPPER + " " + SKIRT + BODY_DARTS + " neck_partition front_neck_shape",
+        upper.bodice,
+        shaping.reshape,
+        lower.skirt,
+        neckline.partition,
+        shaping=choice("waist", "side_bust", "princess"),
     ),
     "sheet": textile(
         "Flat sheet or throw with equal drops on all sides",
@@ -424,6 +507,7 @@ def _resolve(name: str) -> Template:
             d.outer_groups.extend(block.outer_groups)
             d.shared_supports.update(block.shared_supports)
             d.pleat_plans.update(block.pleat_plans)
+            d.guide_angles.update(block.guide_angles)
 
         builders.append(build)
     return Template(f"Separates: {top} and {bottom}", fields, tuple(builders))
@@ -540,12 +624,26 @@ def generate(
             )
         if key in spec.fields:
             values[key] = v
+    if (
+        template == "sleeve"
+        and "armhole" not in supplied
+        and values["front_armhole"]
+        and values["back_armhole"]
+    ):
+        field = spec.fields["armhole"]
+        values["armhole"] = values["front_armhole"] + values["back_armhole"]
+        if not field.low <= values["armhole"] <= field.high:
+            raise ValueError("Combined front_armhole and back_armhole exceed armhole limits.")
+    for key in values:
+        part, dot, local = key.rpartition(".")
+        if local in ("front_dart_intake", "back_dart_intake") and key not in supplied:
+            values[key] = values[part + dot + "dart_intake"]
     d = Draft()
     for build in spec.builders:
         build(d, values)
     result = d.lower(prefix)
-    if result["pleat_plans"]:
-        triplets.bind_candidates(result)
+    if result["pleat_plans"] or d.guide_angles:
+        triplets.bind_candidates(result, d.guide_angles)
     roles = set(d.pieces)
     placements = {} if arrangement_points is None else arrangement_points
     if not isinstance(placements, dict) or placements.keys() - roles:

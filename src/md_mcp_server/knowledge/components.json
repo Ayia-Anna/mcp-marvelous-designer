@@ -3,10 +3,15 @@
   "components": [
     {
       "id": "component.shell",
-      "revision": 1,
+      "revision": 3,
       "title": "肩撑衣身",
       "terms": [
         "衣身",
+        "前后长平衡",
+        "无定位点量体",
+        "front_back_balance",
+        "bodice balance",
+        "markerless dart fitting",
         "bodice",
         "torso"
       ],
@@ -20,6 +25,7 @@
       ],
       "techniques": [
         "shaping.balance",
+        "inspection.dart_fit",
         "assembly.sequence",
         "support.anchor",
         "inspection.views"
@@ -28,57 +34,83 @@
         "胸腰围",
         "肩宽",
         "袖窿深",
-        "前后长"
+        "前后长",
+        "肩颈至腰的前后体表弧与腋下高度"
       ],
       "interfaces": {
+        "体表": "对单个直立模特先用 md_fit_darts 的 measure 读回胸腰截面、肩点和前后纵向弧。核对朝向、截面是否混入手臂、balance 的量法与 missing_body，补齐缺量。预览单层衣身，释放后再用 review 查腰位与局部余量。",
+        "平衡": "在 bodice、dress 中，bodice_length 是前后共用的基准长度，front_back_balance 是前长减后长的全差，前后各调整一半。先排除肩斜与姿势影响。重读 front_armhole 和 back_armhole，分别配袖山。",
         "肩侧": "先闭合肩与侧缝，保留颈线、袖窿与下口给后续部件。",
-        "领口": "未加领的 Front.neck 与 Back.neck 可分测弧长。"
+        "领口": "按实际领弧读 Front.neck 和 Back.neck。bodice 或 dress 用 neck_partition=front 可分前领，both 可分前后领。分别量 neck_l 和 neck_r，核实肩点对应关系。"
       },
       "check": "肩点稳定，前后中线垂直，腋下与背面没有陷入。"
     },
     {
       "id": "component.contour",
-      "revision": 1,
+      "revision": 2,
       "title": "省量与分割片",
       "terms": [
         "腰省",
         "侧省",
+        "侧胸省",
+        "腰胸省共存",
+        "部分转省",
+        "后肩省",
+        "肩胛省",
+        "曲线省",
         "公主线",
+        "partial dart transfer",
+        "bust dart",
+        "shoulder dart",
+        "curved dart",
         "princess seam",
         "darted panel"
       ],
       "applies": "将围差分配到省腿或分割缝，缝合后再量有效接边。",
       "templates": [
         "bodice",
+        "dress",
         "top",
         "skirt",
         "ruched_wrap"
       ],
       "techniques": [
+        "inspection.dart_fit",
         "shaping.dart",
         "shaping.transfer",
         "shaping.panel"
       ],
       "inputs": [
         "围差",
+        "前后腰各省的入量与长度",
+        "实测胸点与肩胛起伏",
         "省尖退量",
         "目标分割线"
       ],
       "interfaces": {
-        "省腿": "将围差分配到省腿或分割缝，缝合后再量有效接边。",
-        "转移": "分割穿过腰口时改为分段配对，避免跨省直缝。"
+        "省腿": "bodice、dress 用 front_dart_intake 和 back_dart_intake 分配前后每个腰省的口宽。先试直腿，dart_curve 按省口宽的比例调整中段弯量。配对缝合省腿后再量有效接边。",
+        "腰胸": "只有胸点可靠时才用 shaping=side_bust，传实测 apex_above_waist、dart_spacing。0 < transfer_ratio < 1 时前腰省与侧胸省同时保留。按转角分配，分别查 front_waist_intake 和 side_intake。",
+        "后肩": "先排除肩斜、姿势和衣长问题。肩胛有稳定局部突起时，在 bodice、dress 试 back_shoulder_intake、back_shoulder_length 与 back_shoulder_position。合省后按净肩线分段配对。肩部分割时沿分割缝修形，避免另开后肩省。",
+        "分割": "分割穿过腰口时改为分段配对，避免跨省直缝。"
       },
       "check": "省尖无尖锥，两侧缝合后的弧线顺接。"
     },
     {
       "id": "component.arm",
-      "revision": 1,
+      "revision": 3,
       "title": "袖筒与袖山",
       "terms": [
         "袖子",
         "袖山",
         "sleeve cap",
-        "sleeve"
+        "sleeve",
+        "袖山褶",
+        "袖山小褶",
+        "连裁袖口",
+        "pleated sleeve cap",
+        "cut on cuff",
+        "弹性袖口",
+        "elastic cuff"
       ],
       "applies": "前后袖山分别配对袖窿，先核实左右与前后方向。",
       "templates": [
@@ -90,30 +122,40 @@
       "techniques": [
         "assembly.sleeve",
         "assembly.join",
-        "support.anchor"
+        "support.anchor",
+        "shaping.tuck",
+        "assembly.cuff",
+        "support.elastic",
+        "inspection.material"
       ],
       "inputs": [
         "上臂围",
         "袖山高",
         "袖窿弧长",
-        "袖长"
+        "袖长",
+        "袖端净围与收口方式"
       ],
       "interfaces": {
-        "袖山": "前后袖山分别配对袖窿，先核实左右与前后方向。",
-        "下口": "SleeveR.cuff 和 SleeveL.cuff 可接收口带或扩展片。"
+        "袖山": "平接时将前后袖窿实弧分别传入 sleeve 的 front_armhole、back_armhole。若同时给 armhole，核对它等于两弧之和。只给总长时袖山前后等长。重查左右镜像和腋下对位。",
+        "下口": "SleeveR.cuff 和 SleeveL.cuff 可另接带或扩展片。连裁时另加折回量和内侧接合线。",
+        "局部收量": "在肩点两侧预留指定的折入量，闭合后再接袖窿。前后净弧长分开核实。"
       },
       "check": "手臂外侧无反扭，腋下与内袖缝连贯。"
     },
     {
       "id": "component.edge_band",
-      "revision": 2,
+      "revision": 3,
       "title": "收口带与袖克夫",
       "terms": [
         "袖口带",
         "克夫",
         "腰头",
         "cuff band",
-        "waistband"
+        "waistband",
+        "另接袖口",
+        "separate cuff",
+        "翻折袖口带",
+        "folded cuff"
       ],
       "applies": "接收较长布边，按前后或四分点分配余量。",
       "templates": [
@@ -126,7 +168,8 @@
       "techniques": [
         "assembly.cuff",
         "volume.gather",
-        "support.elastic"
+        "support.elastic",
+        "inspection.material"
       ],
       "inputs": [
         "净围",
@@ -137,13 +180,14 @@
       "interfaces": {
         "长边": "抽量按分区控制，回折按外露段逐组配准。已接合的根边不能再整边抽量。",
         "短边": "闭环前核实通过尺寸，需开口时保留搭位。",
-        "折回": "以成品带高校核翻折后的覆盖，先区分闭合缝、折边自缝和接收褶片的承重缝。"
+        "折回": "以成品带高校核翻折后的覆盖，先区分闭合缝、折边自缝和接收褶片的承重缝。",
+        "袖端": "按袖端停靠处与穿脱路径留活动和通过余量，再以收量后的袖端净长对带口。袖长中扣除成品带高。"
       },
       "check": "带身不翻卷，收量均匀，末端具备通行余量。"
     },
     {
       "id": "component.stand",
-      "revision": 1,
+      "revision": 2,
       "title": "领座与独立翻片",
       "terms": [
         "翻领",
@@ -151,7 +195,7 @@
         "collar stand",
         "turnover"
       ],
-      "applies": "按前后领弧装领座，预留前中安装边。",
+      "applies": "贴颈领座承力时，按前后领弧装座，另接翻片或预留前中安装边。",
       "templates": [
         "collar",
         "top"
@@ -171,6 +215,82 @@
         "上口": "翻片或外层在内部挂件定位后覆盖。"
       },
       "check": "翻片压在座外，领尖对称且颈后无嵌入。"
+    },
+    {
+      "id": "component.turnover",
+      "revision": 1,
+      "title": "双层翻领",
+      "terms": [
+        "小翻领",
+        "分片小翻领",
+        "分片翻领",
+        "连片翻领",
+        "连片尖领",
+        "尖领",
+        "领面",
+        "领里",
+        "split collar",
+        "continuous collar",
+        "pointed collar",
+        "turnover collar",
+        "two layer collar",
+        "undercollar"
+      ],
+      "applies": "领面和领里同形，直接接领口。小领可在后中分为左右两片，延伸领尖也可采用连裁。",
+      "templates": [
+        "turnover_collar"
+      ],
+      "techniques": [
+        "assembly.turnover",
+        "assembly.join",
+        "volume.crease",
+        "inspection.material"
+      ],
+      "inputs": [
+        "前领与后领整弧长",
+        "后中分片方式",
+        "翻折位置与深度",
+        "领尖伸出量和外展量"
+      ],
+      "interfaces": {
+        "分片领根": "衣身 neck_partition=both。CollarLeft 的 neck_front 对 Front.neck_r，neck_back 对 Back.neck_l。CollarRight 接余下两段。左右后中各自封边。",
+        "连片领根": "衣身 neck_partition=front。Collar 的 neck_front_l 对 Front.neck_r，neck_front_r 对 Front.neck_l，neck_back 对 Back.neck。",
+        "里层": "同名加 Facing 后缀的另一层沿外缘配对，领根待翻面后封口。",
+        "翻折": "两层 roll 分别核实布面、折向和实际折角。"
+      },
+      "check": "领根左右对位，后中符合分片设计，外圈不吊，领尖不与门襟或附件冲突。"
+    },
+    {
+      "id": "component.neck_facing",
+      "revision": 1,
+      "title": "后领贴边",
+      "terms": [
+        "后颈贴边",
+        "后领口贴边",
+        "后领挂面",
+        "back neck facing",
+        "back neckline facing",
+        "neck facing"
+      ],
+      "applies": "后领沿内侧净边，两肩可接前挂面，也可与领里配合封口。",
+      "templates": [
+        "neck_facing"
+      ],
+      "techniques": [
+        "assembly.neck_facing",
+        "assembly.join",
+        "inspection.material"
+      ],
+      "inputs": [
+        "后领全弧长与领深",
+        "贴边宽与肩端落差"
+      ],
+      "interfaces": {
+        "领缘": "BackNeckFacing.neck 对后领净边或已预留的领里根边，先确定接合对象和层序。",
+        "肩端": "shoulder_l 与 shoulder_r 分别对同侧前挂面肩端。",
+        "里口": "outer 初排留空，翻到内侧后再检查局部固定需要。"
+      },
+      "check": "后领不露里，两肩接合点与后中对位，内侧自由边平顺。"
     },
     {
       "id": "component.cape",
@@ -231,30 +351,47 @@
     },
     {
       "id": "component.placket",
-      "revision": 1,
+      "revision": 2,
       "title": "门襟与内挂面",
       "terms": [
         "搭门",
         "挂面",
         "门襟",
         "facing",
-        "placket"
+        "placket",
+        "前挂面",
+        "通长门襟",
+        "通长挂面",
+        "前开口对位",
+        "front facing",
+        "front alignment",
+        "full length placket"
       ],
-      "applies": "挂面贴内层，前缘按开口需求选择连续缝或间隔固定。",
+      "applies": "沿单片或跨横缝的开口稳定前缘，按需保留开襟、分点固定或配对扣件。",
       "templates": [
-        "jacket"
+        "jacket",
+        "bodice",
+        "dress",
+        "fullness_panel"
       ],
       "techniques": [
         "assembly.facing",
-        "assembly.closure"
+        "assembly.closure",
+        "assembly.join",
+        "inspection.material"
       ],
       "inputs": [
         "搭门量",
         "挂面宽",
-        "扣位间距"
+        "扣位间距",
+        "折线与前中线",
+        "各段开口净长"
       ],
       "interfaces": {
-        "前缘": "挂面贴内层，前缘按开口需求选择连续缝或间隔固定。"
+        "前缘": "挂面翻向同侧内层，沿前中核对上下搭量和首末扣。",
+        "上端": "到肩的前挂面对接同侧后领贴边肩端，避开领根的重复接缝。",
+        "横缝": "上下开口逐段对位，保留搭门平段。整前片需先分裁加搭量，通长条在交点分段，另查下摆折回。",
+        "扣位": "装饰扣、跨襟短内线固定缝和可解开的扣件分别核实。"
       },
       "check": "固定点间无明显露缝，固定缝不视作可开合扣。"
     },
@@ -355,13 +492,16 @@
     },
     {
       "id": "component.pelvis",
-      "revision": 1,
+      "revision": 2,
       "title": "腰臀前后片",
       "terms": [
         "臀片",
         "裙身",
         "hip shell",
-        "seat"
+        "seat",
+        "腰褶",
+        "腰部捏褶",
+        "waist tuck"
       ],
       "applies": "按前后体积分配腰臀差，必要时后片加省。",
       "templates": [
@@ -372,7 +512,8 @@
       "techniques": [
         "shaping.seat",
         "shaping.dart",
-        "inspection.crossing"
+        "inspection.crossing",
+        "shaping.tuck"
       ],
       "inputs": [
         "腰臀围",
@@ -380,7 +521,7 @@
         "后片余量"
       ],
       "interfaces": {
-        "腰线": "按前后体积分配腰臀差，必要时后片加省。",
+        "腰线": "按前后体积分配腰臀差。局部折入时保留搭门平段，用收褶后的净腰线接上身或腰带。",
         "下口": "测量 SkirtFront.hem 和 SkirtBack.hem，保持前后独立。"
       },
       "check": "最大臀深处有净空，侧缝稳定，后摆不上窜。"
@@ -614,7 +755,7 @@
     },
     {
       "id": "component.trim",
-      "revision": 1,
+      "revision": 2,
       "title": "可选横向贴带",
       "terms": [
         "贴条",
@@ -622,12 +763,17 @@
         "横向饰带",
         "贴带片",
         "trim strip",
-        "applied stripe"
+        "applied stripe",
+        "腰贴带",
+        "腰部贴带",
+        "waist trim",
+        "applied waist tape"
       ],
-      "applies": "表面需要独立材料或贴缝时，按展开边线另裁。仅有色纹时可以省去。",
+      "applies": "需要独立材料或贴缝时按实际贴合路径另裁，随褶面的饰带量展开长，覆盖合省接缝的贴带量净长。",
       "templates": [
         "pleat_grid",
-        "pleated_skirt"
+        "pleated_skirt",
+        "fullness_panel"
       ],
       "techniques": [
         "assembly.trim",
@@ -635,16 +781,17 @@
         "inspection.material"
       ],
       "inputs": [
-        "展开贴合长",
+        "贴合路径及闭合状态",
         "条数和宽度",
         "条间净距",
         "与成品边的距离"
       ],
       "interfaces": {
         "长向接合线": "上下两道缝线与主体逐段对应。带边向内留量时，按内线配对，保留两道缝外的窄余边。",
-        "短端": "对齐侧边或搭接口，留出折边及开口。"
+        "短端": "对齐侧边或搭接口，留出折边及开口。",
+        "腰线": "覆盖合省后的平缝时按净长裁，短端在开口两边分别收头。"
       },
-      "check": "贴带连续跟随主体褶向且没有封住自由褶口。"
+      "check": "沿选定路径连续贴合，避免桥接自由褶口或封住开襟。"
     },
     {
       "id": "component.case",

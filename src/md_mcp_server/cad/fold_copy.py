@@ -16,7 +16,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .._plugin.md_bridge.policy import SecurityPolicy
 
@@ -25,13 +25,33 @@ _MAX_FILE = 96 * 1024 * 1024
 _MAX_EXPANDED = 2 * _MAX_FILE
 _MAX_ENTRIES = 512
 _MAX_LINES = 4096
+_NATIVE_ERRORS = (KeyError, struct.error, zlib.error, BadZipFile, NotImplementedError, RuntimeError)
+
+
+class InternalElastic(BaseModel):
+    """Ratios are fractions of the original length, including when disabled."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_enabled: bool
+    expected_ratio: float = Field(ge=0.01, le=1)
+    enabled: bool
+    ratio: float = Field(ge=0.01, le=1)
 
 
 class LineAngle(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     index: int = Field(ge=0, lt=_MAX_LINES)
-    expected_angle: int = Field(ge=0, le=360)
-    angle: int = Field(ge=0, le=360)
+    expected_angle: int | None = Field(default=None, ge=0, le=360)
+    angle: int | None = Field(default=None, ge=0, le=360)
+    elastic: InternalElastic | None = None
+
+    @model_validator(mode="after")
+    def check_properties(self):
+        if (self.expected_angle is None) != (self.angle is None):
+            raise ValueError("Supply both expected_angle and angle.")
+        if self.angle is None and self.elastic is None:
+            raise ValueError("Supply an angle change, an elastic change or both.")
+        return self
 
 
 class FoldEdit(BaseModel):
@@ -118,37 +138,100 @@ def _sine(angle):
     return math.sin(math.radians((angle - 180) / 2))
 
 
-def _changes(pac, edits):
+def _elastic_fields(shape):
+    # One distinct endpoint pair and exactly one straight segment certify an open line.
+    points = shape["listPoint"].records(_MAX_LINES)
+    segments = shape["listLine"].records(_MAX_LINES)
+    if (
+        len(points) != 2
+        or len(segments) != 1
+        or ("bClosed" in shape and shape["bClosed"].raw(1, 1) != b"\0")
+        or ("bPartialPropertyExist" in shape and shape["bPartialPropertyExist"].raw(1, 1) != b"\0")
+    ):
+        raise ValueError("Elastic requires one open straight internal segment.")
+    segment = segments[0].mapping()
+    if (
+        segment["iLineType"].raw(4, 4) != struct.pack("<i", 0)
+        or segment["uiStartPointIndex"].raw(5, 4) != struct.pack("<I", 0)
+        or segment["uiEndPointIndex"].raw(5, 4) != struct.pack("<I", 1)
+        or segment["bEditable"].raw(1, 1) != b"\1"
+        or segment["bLockState"].raw(1, 1) != b"\0"
+    ):
+        raise ValueError("Expected an editable straight line from point zero to one.")
+    ends = [struct.unpack("<ff", p.mapping()["v2Position"].raw(10, 8)) for p in points]
+    if ends[0] == ends[1] or not all(math.isfinite(v) for point in ends for v in point):
+        raise ValueError("Invalid internal line endpoints.")
+    (strength,) = struct.unpack("<f", segment["fRubberBandK"].raw(6, 4))
+    if not math.isfinite(strength) or strength <= 0:
+        raise ValueError("Cannot verify the existing elastic strength.")
+    return segment["bRubberBand"], segment["fRubberBandRatio"], strength
+
+
+def _elastic_changes(shape, edit: InternalElastic):
+    flag, ratio, _ = _elastic_fields(shape)
+    if flag.raw(1, 1) != bytes([edit.expected_enabled]) or ratio.raw(6, 4) != struct.pack(
+        "<f", edit.expected_ratio
+    ):
+        raise ValueError("Old internal elastic state or ratio mismatch.")
+    return {flag.start: bytes([edit.enabled]), ratio.start: struct.pack("<f", edit.ratio)}
+
+
+def _internal_records(pac):
     editor = _Record(pac, 0, len(pac)).mapping()["mapPatternEditor"].mapping()
     patterns = editor["mapPatternList"].mapping()["listPattern"].records(512)
     by_name = {}
     for record in patterns:
         pattern = record.mapping()
         label = pattern["mapElement"].mapping()["qsNameUTF8"].raw(15, 1024).decode("utf8")
-        by_name.setdefault(label, []).append(pattern["listInnerShape"])
+        # Buttons can occur among fabric pieces. Retain names for ambiguity checks.
+        by_name.setdefault(label, []).append(pattern.get("listInnerShape"))
+    return by_name
+
+
+def _internal_lines(by_name, name):
+    matches = by_name.get(name, [])
+    if len(matches) != 1 or matches[0] is None:
+        raise ValueError(f"Missing or ambiguous pattern {name!r}.")
+    return matches[0].records(_MAX_LINES)
+
+
+def _internal_shape(lines, index):
+    if not 0 <= index < len(lines):
+        raise ValueError(f"Unknown internal shape {index}.")
+    shape = lines[index].mapping()
+    if shape["bHole"].raw(1, 1) != b"\0" or shape["bButtonShape"].raw(1, 1) != b"\0":
+        raise ValueError("Holes and button shapes are unsupported.")
+    return shape
+
+
+def _changes(pac, edits):
+    by_name = _internal_records(pac)
     seen = set()
     patches = {}
     for edit in edits:
         name = edit.pattern_name
-        if name in seen or len(by_name.get(name, [])) != 1:
-            raise ValueError(f"Missing, repeated or ambiguous pattern {name!r}.")
+        if name in seen:
+            raise ValueError(f"Repeated pattern {name!r}.")
         seen.add(name)
-        lines = by_name[name][0].records(_MAX_LINES)
+        lines = _internal_lines(by_name, name)
         if edit.expected_line_count != len(lines):
             raise ValueError(f"Internal shape count mismatch for {name!r}.")
+        indices = set()
         for line in edit.lines:
-            if line.index >= len(lines):
-                raise ValueError(f"Unknown internal shape {line.index} in {name!r}.")
-            shape = lines[line.index].mapping()
-            if shape["bHole"].raw(1, 1) != b"\0" or shape["bButtonShape"].raw(1, 1) != b"\0":
-                raise ValueError("Holes and button shapes cannot receive a fold.")
-            slot = shape["fInnerRestSineAngle"]
-            if slot.start in patches:
-                raise ValueError("Repeated fold index.")
-            (sine,) = struct.unpack("<f", slot.raw(6, 4))
-            if not -1 <= sine <= 1 or abs(sine - _sine(line.expected_angle)) > 5e-7:
-                raise ValueError(f"Old angle mismatch for {name!r}, internal shape {line.index}.")
-            patches[slot.start] = struct.pack("<f", _sine(line.angle))
+            if line.index in indices:
+                raise ValueError("Repeated internal shape index.")
+            indices.add(line.index)
+            shape = _internal_shape(lines, line.index)
+            if line.angle is not None:
+                slot = shape["fInnerRestSineAngle"]
+                (sine,) = struct.unpack("<f", slot.raw(6, 4))
+                if not -1 <= sine <= 1 or abs(sine - _sine(line.expected_angle)) > 5e-7:
+                    raise ValueError(
+                        f"Old angle mismatch for {name!r}, internal shape {line.index}."
+                    )
+                patches[slot.start] = struct.pack("<f", _sine(line.angle))
+            if line.elastic is not None:
+                patches.update(_elastic_changes(shape, line.elastic))
     return patches
 
 
@@ -286,6 +369,56 @@ def _parts(data):
     return zpac, _member(zpac, "ZPAC", ".pac")
 
 
+def _read_project(source):
+    if source.stat().st_size > _MAX_FILE:
+        raise ValueError("Source project exceeds fold copy budget.")
+    with source.open("rb") as inp:
+        data = inp.read(_MAX_FILE + 1)
+    if len(data) > _MAX_FILE:
+        raise ValueError("Source project exceeds fold copy budget.")
+    return data
+
+
+def inspect_internal_elastic(
+    policy: SecurityPolicy, source_path: str, pattern_name: str, indices: list[int]
+):
+    if not pattern_name.strip() or len(pattern_name) > 256:
+        raise ValueError("Supply one exact pattern name.")
+    if (
+        not 1 <= len(indices) <= 64
+        or any(type(i) is not int or not 0 <= i < _MAX_LINES for i in indices)
+        or len(set(indices)) != len(indices)
+    ):
+        raise ValueError("Specify 1..64 distinct zero-based internal shape indices.")
+    source = policy.project_path("project.open", source_path)
+    result = []
+    try:
+        _, pac = _parts(_read_project(source))
+        lines = _internal_lines(_internal_records(pac), pattern_name)
+        for index in indices:
+            flag, ratio, strength = _elastic_fields(_internal_shape(lines, index))
+            raw_flag = flag.raw(1, 1)
+            raw_ratio = ratio.raw(6, 4)
+            (value,) = struct.unpack("<f", raw_ratio)
+            # Shorten common decimals only if they reproduce the exact stored float32.
+            rounded = round(value, 6)
+            if struct.pack("<f", rounded) == raw_ratio:
+                value = rounded
+            if raw_flag not in (b"\0", b"\1") or not 0.01 <= value <= 1:
+                raise ValueError(f"Unsupported elastic state at internal shape {index}.")
+            result.append(
+                dict(
+                    index=index,
+                    expected_enabled=raw_flag == b"\1",
+                    expected_ratio=value,
+                    strength=strength,
+                )
+            )
+    except _NATIVE_ERRORS as exc:
+        raise ValueError("Unsupported or damaged native project.") from exc
+    return dict(pattern_name=pattern_name, expected_line_count=len(lines), lines=result)
+
+
 def _rewrite(data, zpac, pac, patches):
     edited = bytearray(pac)
     for pos, value in patches.items():
@@ -338,18 +471,14 @@ def _prepare_copy(
     target = policy.project_path("project.save", output_path, preflight=True)
     if target.exists():
         raise FileExistsError("Choose a new output path.")
-    if source.stat().st_size > _MAX_FILE:
-        raise ValueError("Source project exceeds fold copy budget.")
-    with source.open("rb") as inp:
-        data = inp.read(_MAX_FILE + 1)
-    if len(data) > _MAX_FILE:
-        raise ValueError("Source project exceeds fold copy budget.")
+    data = _read_project(source)
     digest = hashlib.sha256(data)
     if seam:
         digest.update(b"seam-copy\0" + struct.pack("<I", expected_group_count))
+    planned = [e.model_dump(exclude_none=True) for e in edits]
     digest.update(
         json.dumps(
-            [str(source), str(target), [e.model_dump() for e in edits]],
+            [str(source), str(target), planned],
             sort_keys=True,
             separators=(",", ":"),
         ).encode()
@@ -362,14 +491,7 @@ def _prepare_copy(
         patches = _seam_changes(pac, edits, expected_group_count) if seam else _changes(pac, edits)
         if not dry_run:
             output = _rewrite(data, zpac, pac, patches)
-    except (
-        KeyError,
-        struct.error,
-        zlib.error,
-        BadZipFile,
-        NotImplementedError,
-        RuntimeError,
-    ) as exc:
+    except _NATIVE_ERRORS as exc:
         raise ValueError("Unsupported or damaged native project.") from exc
     if not dry_run:
         if policy.project_path("project.save", output_path) != target:
@@ -386,12 +508,12 @@ def _prepare_copy(
         preview_id=signature,
         source_path=str(source),
         output_path=str(target),
-        edits=[e.model_dump() for e in edits],
+        edits=planned,
         verified_slots=len(patches),
         created=not dry_run,
         experimental=True,
         md_verified=False,
-        guidance="Check the zero-based internal shape order. Open the new copy with md_open_project, inspect the angles and md_capture_views, then test simulation. Saved thumbnails and 3D positions are unchanged.",
+        guidance="Check the zero-based internal shape order. Open the new copy with md_open_project, inspect edited angles and elastic settings in MD, then capture views and test simulation. Saved thumbnails and 3D positions are unchanged.",
     )
     if seam:
         result.update(

@@ -21,6 +21,7 @@ def suggested(roles):
         {"ReverL", "ReverR"},
         {"SailorL", "SailorR", "SailorBib"} if "SailorV" not in roles else set(),
         {"CollarFront", "CollarBack"},
+        {"CollarFacing", "CollarLeftFacing", "CollarRightFacing"},
         {"CuffL", "CuffR"},
         {"SleeveL", "SleeveR"},
         {"FacingL", "FacingR"},

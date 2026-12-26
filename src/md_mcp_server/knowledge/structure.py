@@ -58,6 +58,9 @@ class Join(Record):
 
 class Dimension(Record):
     measurement: Slug
+    # A prior draft can supply a measured seam arc or a finished span in mm.
+    # Without a source block the measurement comes from the body as before.
+    from_block: Slug | None = None
     ease_mm: float = Field(ge=0, le=700, default=0)
     factor: float = Field(gt=0, le=4, default=1)
 
@@ -82,6 +85,7 @@ class Combination(Entry):
     layer_recipe: Key | None = None
     joins: list[Join] = Field(default_factory=list, max_length=64)
     dimensions: dict[Text, Dimension] = Field(default_factory=dict)
+    manual_steps: dict[Slug, list[Text]] = Field(default_factory=dict)
     settle_together: list[list[Slug]] = Field(default_factory=list)
     surface_forms: dict[Slug, Literal["open_loop", "shoulder_wrap", "threaded_loop"]] = Field(
         default_factory=dict
@@ -111,11 +115,22 @@ def _prepare(recipe, records, body, overrides, require_body):
     layers = {key: layer.model_copy(deep=True) for key, layer in layers.items()}
     for key, values in overrides.items():
         layers[key].parameters.update(values)
+    if recipe.manual_steps.keys() - layers.keys():
+        raise ValueError("Unknown manual step block.")
     defaulted = set()
+    derived = {}
+    keys = list(layers)
     for path, rule in recipe.dimensions.items():
         key, param = path.split(".")
         field = rule.measurement
-        if key not in layers or field not in BODY:
+        if key not in layers:
+            raise ValueError("Unknown dimension binding.")
+        if rule.from_block is not None:
+            if rule.from_block not in layers or keys.index(rule.from_block) >= keys.index(key):
+                raise ValueError("A measured dimension requires an earlier block.")
+            derived.setdefault(key, {})[param] = rule
+            continue
+        if field not in BODY:
             raise ValueError("Unknown dimension binding.")
         if param in overrides.get(key, {}):
             continue
@@ -126,12 +141,12 @@ def _prepare(recipe, records, body, overrides, require_body):
         layers[key].parameters[param] = (
             body.get(field, BODY[field].default) + rule.ease_mm
         ) * rule.factor
-    return source, layers, defaulted
+    return source, layers, defaulted, derived
 
 
-def _bind(layers, joins, body, overrides, require_body):
+def _bind(layers, joins, body, overrides, require_body, derived):
     """Bind real curve lengths. Ordinary joins still go through the wardrobe free-edge validator."""
-    if not joins:
+    if not joins and not derived:
         return []
     keys = list(layers)
     drafts = {}
@@ -148,12 +163,22 @@ def _bind(layers, joins, body, overrides, require_body):
         occupied.update((join.support, join.attach))
         pending[b].append((join, a, ra, ea, rb, eb))
     for key, layer in layers.items():
+        links = derived.get(key, {})
+        for param, rule in links.items():
+            support = drafts[rule.from_block]
+            value = support["metrics_mm"].get(
+                rule.measurement, support["dimensions_mm"].get(rule.measurement)
+            )
+            if value is None:
+                raise ValueError(f"Unknown draft measurement: {rule.from_block}.{rule.measurement}")
+            if param not in overrides.get(key, {}):
+                layer.parameters[param] = (value + rule.ease_mm) * rule.factor
         lengths = []
         for _join, a, ra, ea, rb, eb in pending[key]:
             _, idx, length = measure_edge(drafts[a], ra, ea)
             lengths.append((idx, length))
             if (layer.component, rb, eb) == ("fullness_panel", "Panel", "top"):
-                if "support_length" not in overrides.get(key, {}):
+                if "support_length" not in overrides.get(key, {}) and "support_length" not in links:
                     layer.parameters["support_length"] = length
         draft = drafts[key] = generate(
             layer.component,
@@ -257,8 +282,8 @@ def _surface_cut(step):
 
 
 def resolve(recipe, records, body, overrides, prefix, require_body):
-    source, layers, defaulted = _prepare(recipe, records, body, overrides, require_body)
-    measurements = _bind(layers, recipe.joins, body, overrides, require_body)
+    source, layers, defaulted, derived = _prepare(recipe, records, body, overrides, require_body)
+    measurements = _bind(layers, recipe.joins, body, overrides, require_body, derived)
     result = plan(list(layers.values()), body, "mm", prefix, require_body)
     result.pop("procedure")  # The ordinary wear order may interleave here.
     steps = result["steps"]
@@ -279,6 +304,8 @@ def resolve(recipe, records, body, overrides, prefix, require_body):
     for stage in schedule:
         step = steps[stage["wear_index"] - 1]
         stage["block"] = step["block"]
+        if work := recipe.manual_steps.get(step["block"]):
+            stage["manual_before_settle"] = list(work)
         group = step["assembly"][stage["piece_stage"] - 1]
         stage["external_seams"] = group.get("external_seams", [])
         # Keep the full candidate segments once, in the corresponding assembly group.
@@ -331,7 +358,8 @@ def resolve(recipe, records, body, overrides, prefix, require_body):
         unit="mm",
         execution=(
             "Follow schedule. Preview with piece_stage and verify placement. "
-            "Hold groups marked false until the next review. Resolve shared supports before settling. "
+            "Hold groups marked false until the next review. Complete manual_before_settle work "
+            "and resolve shared supports before settling. "
             "For pending_join_counts, verify and complete that assembly group's pending_joins before release. "
             "Recheck edge IDs after import. Review four views and intersections again after release."
         ),

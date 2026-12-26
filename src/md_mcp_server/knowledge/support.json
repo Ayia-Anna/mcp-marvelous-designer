@@ -434,8 +434,8 @@
     },
     {
       "id": "support.elastic",
-      "revision": 1,
-      "title": "逐边弹性与局部缩短",
+      "revision": 2,
+      "title": "轮廓边与片内松紧线的局部收缩",
       "terms": [
         "弹性",
         "松紧",
@@ -443,11 +443,16 @@
         "缩边",
         "收边",
         "逐边弹性",
+        "片内弹性",
+        "内线弹性",
+        "松紧线",
+        "internal elastic",
+        "elastic channel",
         "elastic",
         "elasticity",
         "edge contraction"
       ],
-      "applies": "只需要改变指定边的静止长度",
+      "applies": "在轮廓边或片内指定位置收缩，例如袖口、腰部或软包边缘。",
       "inputs": [
         "边号和裁长",
         "目标长度",
@@ -455,26 +460,34 @@
         "是否保留"
       ],
       "steps": [
-        "确认原边无弹性。pulls 以目标长除以裁长换算整数百分比，复核舍入后的 nominal_mm。",
-        "按 phases 的 updates 分步加载，每步短模拟并复查。永久收口用 retain，临时用途选 release。",
-        "临时弹性逐步回到原长再关闭，观察回弹后的形状。"
+        "先区分轮廓边、片内收缩线、折线与接合线。按目标位置逐道核对原长、成品长度和穿脱余量。",
+        "轮廓边用 md_plan_tension，先确认原边无弹性。pulls 以目标长除以裁长换算整数百分比，复核舍入后的 nominal_mm。按 phases 的 updates 分步加载，每步短模拟并复查。永久收口用 retain，临时用途选 release。临时弹性逐步回到原长再关闭，观察回弹后的形状。",
+        "片内单段开放直线先保存工作副本。用 md_capture_views 按端点核实内线位置，再用 md_inspect_internal_elastic 传入该副本的绝对路径 source_path、唯一片名 pattern_name 和从零起的内线编号列表 indices。读回开关、缩率与强度，避免按外观猜测。只读取已保存的状态。",
+        "用 md_prepare_fold_copy 编辑时，按片填回 expected_line_count。在 lines 中给出每条 index 及 elastic，内含读回的 expected_enabled、expected_ratio 和目标 enabled、ratio。缩率用原长的比例，例如保留八成填 0.8。strength 仅供核对，无需传入，原强度不变。",
+        "指定未占用的新输出路径，先 dry_run=true 预览，核对后带 preview_id 和 dry_run=false 写入副本。重开副本并另存，用 md_inspect_internal_elastic 复核，再短算检查收缩。多道线可分配不同缩率，先试一条再补相邻线，检查中间布量有没有被夹住。"
       ],
       "check": "量实际边弧与位置，区分投影跨度、名义长度和实际张力。",
       "fixes": {
         "收缩后没恢复": "复查弹性开关和接触阻碍，关闭后继续短算。必要时从原检查点恢复。"
       },
-      "limit": "只能直接约束静止长度，不能指定空间位置。原属性未知时勿直接覆盖。",
+      "limit": "弹性改变静止长度，不能指定空间位置。片内编辑仅限支持的未加密 MD 2025.1.107 副本，缩率范围 0.01 至 1。原状态未知、其他线型或需调强度时在 MD 中核实处理。预览和写入都不改变当前场景。",
       "related": [
         "support.grip",
         "support.release",
+        "assembly.cuff",
         "volume.return"
       ],
-      "templates": [],
+      "templates": ["sleeve", "top", "sailor_blouse", "fullness_panel", "skirt", "dress"],
       "signals": [
         "pulls"
       ],
       "tools": [
         "md_plan_tension",
+        "md_inspect_internal_elastic",
+        "md_prepare_fold_copy",
+        "md_capture_views",
+        "md_save_project",
+        "md_open_project",
         "md_set_pattern_properties",
         "md_simulate_drape"
       ],

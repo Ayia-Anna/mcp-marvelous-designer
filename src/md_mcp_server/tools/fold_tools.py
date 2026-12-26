@@ -9,14 +9,30 @@ from ..cad.fold_copy import (
     FoldEdit,
     SeamEdit,
     StaleFoldPreview,
+    inspect_internal_elastic,
     prepare_fold_copy,
     prepare_seam_copy,
 )
 from ..protocol import BridgeRPCError
-from .common import error_result, ok_result
+from .common import OFFLINE, error_result, ok_result
 
 
 def register_fold_tools(mcp, config):
+    @mcp.tool(
+        name="md_inspect_internal_elastic",
+        annotations=OFFLINE,
+        description=(
+            "Read-only inspection of a saved, authorized MD 2025.1.107 .zprj without opening MD. "
+            "Specify a unique pattern name and 1..64 distinct zero-based internal shape indices. "
+            "Only single open straight segments are supported. Returns expected_line_count and "
+            "lines with index, expected_enabled, expected_ratio (fraction of original length) "
+            "and native strength. Pass the two expected fields to md_prepare_fold_copy's elastic "
+            "object. Strength is informational only. No file is created."
+        ),
+    )
+    async def inspect_elastic(source_path: str, pattern_name: str, indices: list[StrictInt]):
+        return await run(inspect_internal_elastic, source_path, pattern_name, indices)
+
     @mcp.tool(
         name="md_prepare_fold_copy",
         annotations=ToolAnnotations(
@@ -26,10 +42,13 @@ def register_fold_tools(mcp, config):
             open_world_hint=False,
         ),
         description=(
-            "Experimental offline edit of internal fold angles only in an unencrypted MD 2025.1.107 "
-            "project. Use absolute authorized .zprj paths and a new output file. "
+            "Experimental offline edit of internal fold angles or elastic in an unencrypted MD "
+            "2025.1.107 project. Use absolute authorized .zprj paths. New copy only, never overwrite. "
             "For each uniquely named pattern supply the expected internal shape count and zero-based "
-            "shape indices with old and new integer angles in degrees. A polyline is one shape. "
+            "shape indices. Supply expected_angle and angle in integer degrees, elastic, or both. "
+            "A polyline is one shape for angles. Elastic requires one open straight segment and "
+            "elastic={expected_enabled, expected_ratio, enabled, ratio}. Both ratios are fractions "
+            "0.01..1 of original length even when disabled. Existing strength is preserved. "
             "Preview, check the plan, then repeat with dry_run=false and preview_id. "
             "No live changes, seam edits or simulation. Verify with md_open_project and md_capture_views."
         ),
