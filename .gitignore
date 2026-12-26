@@ -1,0 +1,31 @@
+# Python & uv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+dist/
+build/
+*.egg-info/
+
+# Test & lint caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Local runtime artifacts
+*.zprj
+*.zpac
+*.token
+STOP_SIM
+
+# Local material
+/docs/
+*.md
+!/README.md
+*.zfab
+*.avt
+*.obj
+*.fbx
+*.blend
+*.zip
+.env*

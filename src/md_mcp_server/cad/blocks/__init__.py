@@ -1,0 +1,511 @@
+"""Parametric prototypes. All construction functions consume millimetres."""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from typing import Any
+
+from . import drape, fullness, home, lower, pleats, shaping, styles, upper
+from .draft import Draft
+
+
+@dataclass(frozen=True)
+class Field:
+    default: float | str
+    low: float
+    high: float
+    description: str
+    unit: str = "mm"
+    choices: tuple[str, ...] = ()
+
+
+def choice(default, *others):
+    return Field(default, 0, 0, "Allowed values in choices", "choice", (default, *others))
+
+
+# These are construction limits, not grading rules or gender/size tables.
+BODY = {
+    "chest": Field(920, 200, 3500, "Full chest/bust circumference"),
+    "waist": Field(760, 150, 3500, "Waist circumference at pattern waistline"),
+    "hip": Field(980, 200, 4000, "Full hip circumference"),
+    "shoulder_span": Field(390, 80, 1200, "Shoulder tip to tip, across back"),
+    "neck_width": Field(160, 35, 650, "Horizontal distance between neck/shoulder points"),
+    "armhole_depth": Field(220, 60, 850, "Neck shoulder point down to underarm level"),
+    "bodice_length": Field(430, 130, 1500, "Neck shoulder point down to waist"),
+    "upper_arm": Field(290, 50, 1300, "Upper arm circumference"),
+    "hip_depth": Field(190, 45, 700, "Waist down to full hip level"),
+    "rise": Field(280, 80, 1000, "Waist down to seated crotch level"),
+}
+EASE = {
+    "waist_ease": Field(60, 0, 700, "Total added waist circumference"),
+    "hip_ease": Field(70, 0, 800, "Total added hip circumference"),
+    "chest_ease": Field(100, 0, 850, "Total added chest circumference"),
+    "arm_ease": Field(60, 0, 450, "Total added upper arm circumference"),
+}
+STYLE = {
+    "lift_ratio": Field(
+        0.46, 0.2, 0.65, "Fraction of side length raised at the overlay corner", "ratio"
+    ),
+    "side_fullness": Field(1.5, 1, 2.5, "Cut length / receiving depth on the lifted side", "ratio"),
+    "long_fullness": Field(1.10, 1, 1.6, "Length factor on the opposite side", "ratio"),
+    "wrap_ease": Field(0, 0, 200, "Additional width across the outer front at hip and hem"),
+    "hem_taper": Field(0, 0, 300, "Total reduction below the raised corners around the hem"),
+    "back_dart_extra": Field(
+        0, 0, 60, "Additional intake per rear dart. Transfers hip width from front to back."
+    ),
+    "mount_width": Field(
+        0, 0, 150, "Free centre edge on straight front stand for an external attachment"
+    ),
+    "fall_depth": Field(0, 0, 180, "Turnover depth. Zero keeps the stand only."),
+    "fall_spread": Field(36, 0, 200, "Extra outer length per turnover panel"),
+    "facing_width": Field(0, 0, 140, "Width of front facing from opening edge"),
+    "closure": choice("open", "edge_stitches", "continuous", "buttons"),
+    "lapel_construction": choice("cut_on", "seamed"),
+    "button_count": Field(4, 1, 12, "Number of fastening positions", "count"),
+    "button_diameter": Field(18, 8, 45, "Button diameter or fixed seam link length"),
+    "end_margin": Field(48, 12, 180, "First and last button to opening end"),
+    "shaping": choice("waist", "side_bust", "princess", "double_ended"),
+    "apex_above_waist": Field(
+        0, 0, 800, "Measured bust apex height from waist. Required for side transfer."
+    ),
+    "apex_setback": Field(25, 5, 100, "Back off the bust point along dart bisector"),
+    "side_entry_ratio": Field(0.68, 0.2, 0.9, "Fraction from waist up the side seam", "ratio"),
+    "lower_dart_length": Field(130, 30, 400, "Waist to lower tip of double-ended panel"),
+    "lower_flare": Field(50, 0, 300, "Additional hem width per quarter"),
+    "pleat_type": choice("knife", "knife_reverse", "box", "inverted_box", "accordion"),
+    "waist_finish": choice("gather", "tucks"),
+    "sailor_inset": Field(
+        0, 0, 1, "0 loose sailor collar, 1 stitched V inset and back yoke", "count"
+    ),
+    "dart_intake": Field(0, 0, 90, "Width removed by each of two darts per panel, zero disables"),
+    "dart_spacing": Field(180, 30, 900, "Centre-to-centre distance between waist darts"),
+    "front_dart_length": Field(95, 20, 450, "Front dart depth measured perpendicular to waist"),
+    "back_dart_length": Field(130, 20, 500, "Back dart depth measured perpendicular to waist"),
+    "sailor_width": Field(90, 20, 300, "Collar width along each shoulder"),
+    "bib_depth": Field(180, 45, 600, "Square back collar depth"),
+    "cuff_height": Field(40, 10, 200, "Separate cuff band height added below sleeve"),
+    "pleats_per_panel": Field(8, 2, 20, "Knife pleats on each of two panels", "count"),
+    "pleat_depth": Field(35, 5, 150, "Underfold depth, twice this is added per pleat"),
+    "band_height": Field(35, 10, 160, "Waistband height above skirt"),
+    "sweep": Field(1, 0.5, 1, "Fraction of one circle, 0.5 half to 1 full", "ratio"),
+    "hem_band": Field(35, 0, 200, "Separate trim included in skirt length, zero for one-piece hem"),
+    "jacket_extension": Field(255, 80, 650, "Waist to jacket hem"),
+    "break_depth": Field(
+        300, 105, 950, "Vertical distance from neck shoulder point to lapel break"
+    ),
+    "lapel_width": Field(78, 25, 230, "Horizontal reach of lapel point from centre front"),
+    "overlap": Field(20, 0, 100, "Extension of each front beyond centre"),
+    "shoulder_drop": Field(35, 0, 200, "Vertical drop to shoulder tip"),
+    "front_neck_depth": Field(95, 10, 450, "Front neck drop"),
+    "back_neck_depth": Field(28, 5, 250, "Back neck drop"),
+    "armhole": Field(420, 90, 2000, "Combined front and back armhole arc on one side"),
+    "sleeve_length": Field(560, 80, 1700, "Sleeve crown to cuff, vertical"),
+    "cuff": Field(235, 45, 1500, "Finished cuff circumference"),
+    "front_neck": Field(275, 55, 1800, "Full front neckline arc"),
+    "back_neck": Field(180, 55, 1800, "Full back neckline arc"),
+    "collar_height": Field(36, 10, 250, "Band height"),
+    "collar_flare": Field(0, 0, 350, "Added outer arc per collar panel, zero for stand"),
+    "skirt_length": Field(650, 90, 2400, "Waist to hem"),
+    "hem_flare": Field(320, 0, 4500, "Total hem circumference beyond finished hip"),
+    "leg_length": Field(740, 80, 1800, "Crotch level to hem, vertical"),
+    "leg_opening": Field(430, 90, 1750, "Finished circumference of one leg at hem"),
+    "front_extension": Field(50, 10, 330, "Front crotch extension"),
+    "back_extension": Field(90, 15, 450, "Back crotch extension"),
+}
+
+
+@dataclass(frozen=True)
+class Template:
+    description: str
+    fields: dict[str, Field]
+    builders: tuple[Callable, ...]
+    category: str = "apparel"
+
+
+def garment(description, keys, *builders):
+    fields = BODY | EASE | STYLE
+    return Template(description, {k: fields[k] for k in keys.split()}, builders)
+
+
+def textile(description, builder, width, length, **extras):
+    fields = {
+        "width": Field(width, 30, 15000, "Object width"),
+        "length": Field(length, 30, 15000, "Object length or seat depth"),
+    }
+    return Template(description, fields | extras, (builder,), "home")
+
+
+UPPER = "chest waist shoulder_span neck_width armhole_depth bodice_length chest_ease waist_ease shoulder_drop front_neck_depth back_neck_depth"
+SLEEVE = "upper_arm arm_ease sleeve_length cuff"
+COLLAR = "collar_height collar_flare fall_depth fall_spread mount_width"
+LOWER = "waist waist_ease hip hip_ease hip_depth"
+SKIRT = LOWER + " skirt_length hem_flare"
+COVER = dict(
+    width_ease=Field(20, 0, 700, "Total extra width"),
+    length_ease=Field(20, 0, 700, "Total extra length"),
+)
+THICK = Field(130, 10, 2000, "Box height or cushion thickness")
+SAILOR = UPPER + " " + SLEEVE + " sailor_width bib_depth cuff_height sailor_inset"
+PLEATS = "waist waist_ease hip hip_ease skirt_length pleats_per_panel pleat_depth band_height pleat_type waist_finish"
+CIRCLE = "waist waist_ease skirt_length sweep hem_band"
+JACKET = (
+    UPPER.replace("front_neck_depth ", "")
+    + " "
+    + SLEEVE
+    + " hip hip_ease jacket_extension break_depth lapel_width overlap collar_height closure lapel_construction facing_width button_count button_diameter end_margin"
+)
+PANTS = LOWER + " rise leg_length leg_opening front_extension back_extension"
+
+
+def styled(description, keys, *builders, **defaults):
+    template = garment(description, keys, *builders)
+    for key, value in defaults.items():
+        template.fields[key] = replace(template.fields[key], default=value)
+    return template
+
+
+DARTS = " dart_intake dart_spacing front_dart_length back_dart_length"
+
+SHAPING = (
+    DARTS + " shaping apex_above_waist apex_setback side_entry_ratio lower_dart_length lower_flare"
+)
+
+STRIP = dict(
+    length=Field(1420, 40, 12000, "End to end"),
+    end_width=Field(40, 8, 900, "Narrow end or attachment width"),
+    middle_width=Field(30, 8, 900, "Neck of the strip"),
+    tip_width=Field(74, 8, 900, "Wide end width"),
+    point_depth=Field(30, 0, 300, "Tip depth. Zero gives a square end"),
+)
+
+CATALOG = {
+    "pleat_grid": Template(
+        "Free rectangular panel for MD Pleats Fold and Pleats Sewing. Three equal edge segments per repeat. Internal lines meet split endpoints. No angles or seams applied.",
+        dict(
+            repeat_count=Field(6, 1, 40, "Three-segment repeats", "count"),
+            pitch=Field(30, 6, 500, "Width of one straight segment before folding"),
+            length=Field(300, 20, 6000, "Length of each internal line"),
+        ),
+        (pleats.pleat_grid,),
+        "drape",
+    ),
+    "fullness_panel": Template(
+        "Open panel with measured gathering, optional radial flare, unequal drops, open-fold guides and return band",
+        dict(
+            support_length=Field(400, 20, 15000, "Finished support edge, one panel"),
+            length=Field(360, 20, 6000, "Drop at the left edge"),
+            fullness=Field(1, 1, 4, "Cut top / finished support", "ratio"),
+            spread_deg=Field(0, 0, 180, "Sector angle per panel, zero for straight", "degrees"),
+            extra_drop=Field(0, 0, 3000, "Additional drop at right edge"),
+            guide_count=Field(0, 0, 60, "Alternating open fold guides", "count"),
+            top_band=Field(0, 0, 300, "Separate support band height, zero for external support"),
+            return_length=Field(0, 0, 15000, "Lower restraining band length, zero for free hem"),
+            return_height=Field(24, 8, 300, "Lower band height"),
+        ),
+        (fullness.panel,),
+        "drape",
+    ),
+    "drape_panel": Template(
+        "Continuous cloth with a straight support edge and a rectangular or curved free fall",
+        dict(
+            length=Field(2400, 60, 15000, "Support edge length"),
+            depth=Field(950, 20, 6000, "Maximum fall"),
+            outline=choice("rectangle", "half_ellipse"),
+        ),
+        (drape.panel,),
+        "drape",
+    ),
+    "tapered_band": Template(
+        "Open strip with variable width and optional pointed ends", STRIP, (drape.strip,), "drape"
+    ),
+    "mounted_drop": Template(
+        "Hanging piece with a straight top attachment and optional short extension",
+        STRIP
+        | dict(
+            length=Field(410, 60, 3000, "Drop excluding tab"),
+            cover_ease=Field(0, 0, 90, "Added width of separate top cover, zero omits it"),
+            tab_length=Field(0, 0, 250, "Extension above the top of the drop for hidden mounting"),
+        ),
+        (drape.mounted,),
+        "drape",
+    ),
+    "suspended_band": Template(
+        "Support loop sewn to a separate tapered drop",
+        STRIP
+        | dict(
+            length=Field(420, 60, 3000, "Length of drop"),
+            loop_length=Field(420, 100, 4000, "Finished circumference including clearance"),
+            band_height=STYLE["band_height"],
+        ),
+        (drape.suspended,),
+        "drape",
+    ),
+    "sailor_blouse": styled(
+        "V-neck sailor blouse with square bib and cuffs",
+        SAILOR + DARTS,
+        upper.bodice,
+        upper.sleeves,
+        styles.sailor,
+        styles.cuffs,
+        front_neck_depth=145,
+    ),
+    "pleated_skirt": styled(
+        "Two panels. Knife, box or accordion folds, gathered waist or sewn returns. Finish crease angles in MD.",
+        PLEATS,
+        pleats.pleats,
+        skirt_length=480,
+    ),
+    "circle_skirt": styled(
+        "Half to full circle with separate hem trim", CIRCLE, styles.circle, skirt_length=490
+    ),
+    "jacket": styled(
+        "Notched collar, front opening, optional facing or seam links",
+        JACKET,
+        styles.jacket,
+        collar_height=65,
+        chest_ease=140,
+        waist_ease=110,
+    ),
+    "bodice": garment(
+        "Front and back with optional waist darts", UPPER + SHAPING, upper.bodice, shaping.reshape
+    ),
+    "sleeve": garment(
+        "Paired set-in sleeves fitted to one armhole arc", SLEEVE + " armhole", upper.sleeves
+    ),
+    "collar": garment(
+        "Two-piece closed stand or flared collar", COLLAR + " front_neck back_neck", upper.collar
+    ),
+    "top": garment(
+        "Bodice with fitted sleeves and neck band",
+        " ".join((UPPER, SLEEVE, COLLAR)) + SHAPING,
+        upper.bodice,
+        upper.sleeves,
+        upper.collar,
+        shaping.reshape,
+    ),
+    "ruched_wrap": styled(
+        "Crossed free hems, fitted back, separate waistband and asymmetric side gathers",
+        LOWER
+        + " skirt_length band_height lift_ratio side_fullness long_fullness wrap_ease hem_taper back_dart_extra back_dart_length dart_spacing",
+        lower.ruched_wrap,
+        skirt_length=456,
+        lift_ratio=0.51,
+        side_fullness=2.04,
+        long_fullness=1.175,
+        wrap_ease=12,
+        hem_taper=110,
+        waist_ease=8,
+        hip_ease=22,
+        band_height=48,
+        back_dart_extra=18,
+    ),
+    "skirt": garment(
+        "Two-panel straight or flared skirt with optional waist darts",
+        SKIRT + DARTS + " back_dart_extra",
+        lower.skirt,
+    ),
+    "trousers": garment(
+        "Four-panel trousers or shorts with different front/back forks",
+        PANTS,
+        lower.trousers,
+    ),
+    "dress": garment(
+        "Sleeveless bodice joined to skirt at waist", UPPER + " " + SKIRT, upper.bodice, lower.skirt
+    ),
+    "sheet": textile(
+        "Flat sheet or throw with equal drops on all sides",
+        home.sheet,
+        1500,
+        2000,
+        drop=Field(350, 0, 3000, "Overhang per edge"),
+    ),
+    "fitted_sheet": textile(
+        "Corner-cut fitted sheet with four corner seams",
+        home.fitted_sheet,
+        1500,
+        2000,
+        depth=Field(250, 10, 900, "Mattress thickness"),
+        tuck=Field(90, 0, 500, "Extra under mattress"),
+    ),
+    "duvet_cover": textile("Two panels with bottom opening", home.cover, 2000, 2200, **COVER),
+    "pillowcase": textile("Two panels with open end", home.cover, 480, 740, **COVER),
+    "cushion": textile(
+        "Six-face box cushion for seats or backrests", home.cushion, 650, 600, depth=THICK
+    ),
+    "slipcover": textile(
+        "Open-bottom box cover for a sofa module, ottoman or armrest",
+        home.slipcover,
+        1800,
+        850,
+        depth=Field(450, 10, 2500, "Vertical drop"),
+    ),
+    "curtain": Template(
+        "Flat panels or gathered panels sewn to a header",
+        {
+            "track_width": Field(2400, 100, 15000, "Total track span"),
+            "drop_length": Field(2450, 70, 12000, "Panel length below header"),
+            "panels": Field(2, 1, 12, "Panel count", "count"),
+            "fullness": Field(2, 1, 3.5, "Flat width divided by track span", "ratio"),
+            "header_height": Field(70, 0, 500, "Header height, zero omits gathered seam"),
+        },
+        (home.curtain,),
+        "home",
+    ),
+}
+UNITS = {"mm": 1, "cm": 10, "in": 25.4}
+
+
+TOPS = ("bodice", "top", "sailor_blouse", "jacket")
+BOTTOMS = ("skirt", "pleated_skirt", "trousers", "circle_skirt", "ruched_wrap")
+
+
+def _resolve(name: str) -> Template:
+    if name in CATALOG:
+        return CATALOG[name]
+    top, _, bottom = name.partition("+")
+    if top not in TOPS or bottom not in BOTTOMS:
+        raise ValueError(
+            f"Unknown template {name!r}. Choose from {sorted(CATALOG)} or an upper+lower combination."
+        )
+    fields = {}
+    builders = []
+    for part in (top, bottom):
+        spec = CATALOG[part]
+        # Body measurements are shared. Ease, shape and intake belong to each garment.
+        keys = {k: k if k in BODY else f"{part}.{k}" for k in spec.fields}
+        fields.update({keys[k]: v for k, v in spec.fields.items()})
+
+        def build(d, values, spec=spec, keys=keys, part=part):
+            block = Draft()
+            m = {k: values[key] for k, key in keys.items()}
+            for builder in spec.builders:
+                builder(block, m)
+            d.components[part] = list(block.pieces)
+            d.add(*block.pieces.values())
+            d.joins.extend(block.joins)
+            d.metrics.update({f"{part}.{k}": v for k, v in block.metrics.items()})
+            d.finishing.extend(block.finishing)
+            d.outer_groups.extend(block.outer_groups)
+            d.shared_supports.update(block.shared_supports)
+            d.pleat_plans.update(block.pleat_plans)
+
+        builders.append(build)
+    return Template(f"Separates: {top} and {bottom}", fields, tuple(builders))
+
+
+def catalog(template: str | None = None) -> dict:
+    items = {}
+    choices = CATALOG if template is None else {template: _resolve(template)}
+    for name, spec in choices.items():
+        item = {"category": spec.category, "description": spec.description}
+        if template is not None:
+            item["fields"] = {
+                key: dict(vars(value), source="body" if key in BODY else "parameters")
+                for key, value in spec.fields.items()
+            }
+        items[name] = item
+    return {
+        "templates": items,
+        "separates": dict(
+            upper=list(TOPS),
+            lower=list(BOTTOMS),
+            syntax="upper+lower",
+            parameters="component.field",
+        ),
+        "units": list(UNITS),
+        "body_fields": list(BODY),
+        "defaults_unit": "mm",
+        "prototype_only": True,
+    }
+
+
+def generate(
+    template: str,
+    *,
+    body: dict | None = None,
+    parameters: dict | None = None,
+    unit: str = "mm",
+    prefix: str | None = None,
+    require_body: bool = False,
+    arrangement_points: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    spec = _resolve(template)
+    if unit not in UNITS:
+        raise ValueError("unit must be mm, cm or in.")
+    if prefix is None:
+        prefix = template.replace("+", "_")
+    if not re.fullmatch(r"[\w-]{1,40}", prefix):
+        raise ValueError("prefix must contain 1..40 letters, digits, underscores or hyphens.")
+    body = {} if body is None else body
+    parameters = {} if parameters is None else parameters
+    if not isinstance(body, dict) or not isinstance(parameters, dict):
+        raise ValueError("body and parameters must be objects.")
+    if spec.category == "home" and body:
+        raise ValueError("Use object dimensions in parameters for home textiles.")
+    unknown = (body.keys() - BODY.keys()) | (parameters.keys() - (spec.fields.keys() - BODY.keys()))
+    if unknown:
+        raise ValueError(
+            f"Unknown or misplaced fields: {sorted(unknown)}. Check md_list_pattern_templates(template='{template}')."
+        )
+    missing = sorted((spec.fields.keys() & BODY.keys()) - body.keys())
+    if require_body and missing:
+        raise ValueError(f"Missing body measurements: {missing}")
+    supplied = body | parameters
+    values = {}
+    for key, field in (spec.fields | {k: BODY[k] for k in body}).items():
+        v = supplied.get(key, field.default)
+        if field.choices:
+            if v not in field.choices:
+                raise ValueError(f"{key} must be one of {field.choices}.")
+            values[key] = v
+            continue
+        if type(v) not in (int, float) or (field.unit == "count" and type(v) is not int):
+            raise ValueError(f"{key} must be a number (whole integer for counts).")
+        if key in supplied and field.unit == "mm":
+            v = v * UNITS[unit]
+        if not field.low <= v <= field.high:
+            raise ValueError(
+                f"{key} must be in [{field.low}, {field.high}] {field.unit}. Check unit={unit}."
+            )
+        if key in spec.fields:
+            values[key] = v
+    d = Draft()
+    for build in spec.builders:
+        build(d, values)
+    result = d.lower(prefix)
+    roles = set(d.pieces)
+    placements = {} if arrangement_points is None else arrangement_points
+    if not isinstance(placements, dict) or placements.keys() - roles:
+        raise ValueError(f"Use exact piece roles for arrangement_points: {sorted(roles)}.")
+    for piece in result["patterns"]:
+        role = piece["ref"]
+        if role in placements:
+            name = placements[role]
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f"Missing arrangement point name for {role}.")
+            piece["arrangement"] = {"arrangement_name": name.strip()}
+    required = spec.fields.keys() & BODY.keys()
+    basis = (
+        "not_applicable"
+        if not required
+        else ("example" if len(missing) == len(required) else "partial" if missing else "provided")
+    )
+    return dict(
+        category=spec.category,
+        measurement_source=basis,
+        requested_arrangements={
+            p["ref"]: p["arrangement"]["arrangement_name"]
+            for p in result["patterns"]
+            if "arrangement" in p
+        },
+        unassigned_roles=sorted(roles - placements.keys()),
+        template=template,
+        prefix=prefix,
+        dimensions_mm={k: v for k, v in values.items() if spec.fields[k].unit == "mm"},
+        options={k: v for k, v in values.items() if spec.fields[k].unit != "mm"},
+        defaulted_fields=sorted(spec.fields.keys() - supplied.keys()),
+        defaulted_body=missing,
+        unused_body=sorted(body.keys() - spec.fields.keys()),
+        prototype_only=True,
+        **result,
+    )

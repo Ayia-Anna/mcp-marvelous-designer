@@ -1,0 +1,107 @@
+"""Partition a single draft by support, preserving original edge numbers and 2D offsets."""
+
+from collections import Counter
+
+
+def suggested(roles):
+    # Insets replace part of the body. Loose overlays can wait until the body settles.
+    groups = []
+    roles = set(roles)
+    if "Panel" in roles and roles <= {"Support", "Panel", "Return"}:
+        return [[r] for r in ("Support", "Panel", "Return") if r in roles]
+    for labels in (
+        {"WrapFront"},
+        {"FallFront", "FallBack"},
+        {"NotchCollar"},
+        {"ReverL", "ReverR"},
+        {"SailorL", "SailorR", "SailorBib"} if "SailorV" not in roles else set(),
+        {"CollarFront", "CollarBack"},
+        {"CuffL", "CuffR"},
+        {"SleeveL", "SleeveR"},
+        {"FacingL", "FacingR"},
+        {"TrimFront", "TrimBack"},
+        {"Cover"},
+        {"Drop"},
+    ):
+        group = roles & labels
+        if group and group != roles:
+            groups.insert(0, sorted(group))
+            roles -= group
+    return [sorted(roles), *groups]
+
+
+def assembly_steps(info, groups=None):
+    roles = set(info["edge_ids"])
+    if groups is None:
+        groups = suggested(roles)
+    if not all(groups) or Counter(x for group in groups for x in group) != Counter(roles):
+        raise ValueError("Assign each role once in nonempty piece_groups.")
+    rank = {name: i for i, g in enumerate(groups) for name in g}
+    stages = [
+        dict(piece_stage=i + 1, roles=group, connections=[]) for i, group in enumerate(groups)
+    ]
+    graph = {role: set() for role in roles}
+    for seam in info["seams"]:
+        a, b = seam["pattern_a"], seam["pattern_b"]
+        graph[a].add(b)
+        graph[b].add(a)
+        if rank[a] != rank[b]:
+            stages[max(rank[a], rank[b])]["connections"].append(
+                dict(seam, pattern_a=f"{info['prefix']}_{a}", pattern_b=f"{info['prefix']}_{b}")
+            )
+
+    # A disconnected item (e.g. the other sleeve in a pair) needs its own support.
+    # Within a connected item, avoid islands that depend on pieces still absent.
+    def flood(seeds, allowed):
+        found = set(seeds)
+        queue = list(found)
+        while queue:
+            for other in (graph[queue.pop()] & allowed) - found:
+                queue.append(other)
+                found.add(other)
+        return found
+
+    previous = set()
+    for step in stages:
+        current = set(step["roles"])
+        unsupported = current - flood(previous, previous | current)
+        blocked = unsupported & flood(previous, roles)
+        if blocked:
+            raise ValueError(
+                f"Unsupported group {sorted(blocked)}. Couple it to its supporting pieces or change order."
+            )
+        step["check_independent_support"] = sorted(unsupported)
+        previous.update(current)
+    return stages
+
+
+def select_stage(info, groups, index):
+    if info["components"] and "wear_stage" not in info:
+        if groups is not None or index is not None:
+            raise ValueError("Select wear_stage before dividing a combination into piece groups.")
+        return
+    stages = assembly_steps(info, groups)
+    info["assembly"] = stages
+    if index is None:
+        return
+    if not 1 <= index <= len(stages):
+        raise ValueError("piece_stage is one-based and must exist in assembly.")
+    step = stages[index - 1]
+    current = set(step["roles"])
+    info["piece_stage"] = index
+    info["required_pieces"] = {
+        f"{info['prefix']}_{r}": len(info["edge_ids"][r])
+        for stage in stages[: index - 1]
+        for r in stage["roles"]
+    }
+    info["connections"] = step["connections"]
+    info["patterns"] = [p for p in info["patterns"] if p["ref"] in current]
+    info["seams"] = [
+        s for s in info["seams"] if s["pattern_a"] in current and s["pattern_b"] in current
+    ]
+    for key in ("edge_ids", "guide_labels", "pleat_plans", "requested_arrangements"):
+        info[key] = {k: v for k, v in info[key].items() if k in current}
+    info["unassigned_roles"] = sorted(current - info["requested_arrangements"].keys())
+    info["outer_groups"] = [
+        sorted(set(g) & current) for g in info["outer_groups"] if current.intersection(g)
+    ]
