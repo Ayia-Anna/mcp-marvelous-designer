@@ -99,10 +99,14 @@
     },
     {
       "id": "combine.bib",
-      "revision": 1,
+      "revision": 2,
       "title": "前嵌片与后覆肩",
       "terms": [
         "嵌片",
+        "水手",
+        "水手服",
+        "水手领",
+        "sailor",
         "back yoke"
       ],
       "applies": "先穿稳衣身和袖筒。",
@@ -134,10 +138,15 @@
     },
     {
       "id": "combine.opening",
-      "revision": 1,
+      "revision": 2,
       "title": "分裁驳头与内贴边",
       "terms": [
         "驳头挂面",
+        "西装",
+        "西服",
+        "外套",
+        "suit",
+        "blazer",
         "seamed lapel"
       ],
       "applies": "先确定前中线和搭门。",
@@ -453,10 +462,11 @@
     },
     {
       "id": "combine.waist",
-      "revision": 1,
+      "revision": 2,
       "title": "上下片腰线拼接",
       "terms": [
         "连腰",
+        "连衣裙",
         "waist seam"
       ],
       "applies": "先稳定肩部和腰臀轮廓。",
@@ -776,7 +786,7 @@
     },
     {
       "id": "combine.waves",
-      "revision": 1,
+      "revision": 2,
       "title": "成对开放波折片",
       "terms": [
         "开放波浪",
@@ -799,7 +809,7 @@
         "解除临时定形，观察折峰是否延续到下摆。"
       ],
       "check": "山谷交替，接缝处波形连续。",
-      "limit": "辅助线不写入原生折角，需人工设角或先做空间预折。",
+      "limit": "标线自身不改变折角。按 volume.crease 核实原生内线后可在受支持的工程副本写角，或在 MD 设角。空间预折只给出初始形状。",
       "layers": {
         "front": {
           "component": "fullness_panel",
@@ -863,15 +873,22 @@
     },
     {
       "id": "combine.repeat",
-      "revision": 1,
-      "title": "重复折单元与根部约束",
+      "revision": 2,
+      "title": "平面褶片与重复单元试样",
       "terms": [
         "百褶",
-        "accordion pleats"
+        "accordion pleats",
+        "三段试片",
+        "褶片试样",
+        "褶帘头",
+        "pleat sample",
+        "pleated cuff",
+        "pleated header"
       ],
       "applies": "先量收后节距与折深。",
       "components": [
-        "component.fold"
+        "component.fold",
+        "component.trim"
       ],
       "techniques": [
         "assembly.sequence",
@@ -879,14 +896,87 @@
         "inspection.recovery"
       ],
       "steps": [
-        "先量收后节距与折深。",
-        "在单元内验证正反面和折向，再扩展到目标宽度。"
+        "量取目标宽度，按节距和折深核算单元展开量。袖口或帘头按各自支撑长度计算，不套用围合腰口尺寸。",
+        "先验证一组折向。默认网格留出未缝的接合边。在 base 中选 grid_mode 为 triplet 可准备三段褶片。按需设置 lock_length 与 trim_count。",
+        "按 volume.crease 复核原生角度。三段片可核对 fold_edit_candidates，并按 assembly.join 逐条确认 pending_joins 的候选缝线。",
+        "确认褶缝、锁褶区间及可选贴带的实际接合，再将整片连接到支撑。"
       ],
       "check": "收后总长匹配，末端不封死。",
-      "limit": "仅为试片，辅助线不保证折痕持久。",
+      "limit": "这是自由片试样。支撑件需另行连接，内部线和预排形态不能证明原生角度或接合已生效。",
       "layers": {
         "base": {
           "component": "pleat_grid"
+        }
+      }
+    },
+    {
+      "id": "combine.pleated",
+      "revision": 2,
+      "title": "闭合腰头与整圈三段褶片",
+      "terms": [
+        "百褶",
+        "刀褶腰口",
+        "三段腰褶",
+        "百褶腰头",
+        "闭合褶片",
+        "pleated waistband",
+        "knife pleat assembly",
+        "stitched down pleats"
+      ],
+      "applies": "同一支撑结构可从根部放量，也可沿上段锁褶后放量。独立饰带按需要另加。",
+      "components": [
+        "component.edge_band",
+        "component.fold",
+        "component.trim"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "volume.triplet",
+        "volume.lock",
+        "assembly.join",
+        "assembly.trim",
+        "inspection.views",
+        "inspection.crossing"
+      ],
+      "steps": [
+        "在 shell 中按整圈设 pleat_count。腰头按实际腰围和松量展开，band_height 为成品高度。核实穿脱开口或材料弹性，先让腰头有稳定支撑。",
+        "整圈褶片按三段一组收进根边，核对首尾相位、布面及侧缝。按锁住区间的最大围长决定 lock_length。零表示只固定根边，正值给出从根边到释放线的距离，需核实锁缝。",
+        "腰头按成品带高的两倍展开，沿中线折回。下摆折回量用 hem_turnback，可选横带用 trim_count。分阶段保留整件预览的 pleat_plans，先定位腰头，再接褶片，最后贴带。",
+        "按 volume.crease 复核 fold_edit_candidates，使用 md_prepare_fold_copy 写角时另存并重开副本。按 assembly.join 核对 pending_joins 中锁褶、折边和贴带的 seam_candidate，用 md_add_seamlines 补接，逐项读回再释放相关布片。",
+        "分阶段检查腰口、臀部净空和释放线。看前后左右和底部，撤去临时硬化或冻结再模拟，复核相交与褶峰保持。",
+        "若续算后交点复现，先按位置分组。根边检查回折自缝，贴带先对齐长向有效缝长，再检查短向余量。分别从同一存档验证改动，并从初排重试组合效果。"
+      ],
+      "check": "腰头承重稳定，接缝两侧褶向连续，最宽处可活动，释放线以下折口可张开。",
+      "limit": "模板提供折角和接缝候选。副本写角及内线接合需分别执行，Turned 缝型需另在 MD 核实。闭合腰头未代做可开合五金。",
+      "layers": {
+        "shell": {
+          "component": "pleated_skirt",
+          "parameters": {
+            "waist_finish": "triplet",
+            "pleat_type": "knife"
+          },
+          "placement": "manual",
+          "drape": "structured"
+        }
+      },
+      "configurations": {
+        "early_release": {
+          "title": "根边放褶",
+          "applies": "仅在支撑边固定回折，让褶口较早展开。",
+          "parameters": {
+            "shell": {
+              "lock_length": 0
+            }
+          }
+        },
+        "upper_lock": {
+          "title": "上段锁褶",
+          "applies": "上段贴合、下段展开。示例锁长按实际围量和释放位置调整，核实锁缝。",
+          "parameters": {
+            "shell": {
+              "lock_length": 65
+            }
+          }
         }
       }
     },

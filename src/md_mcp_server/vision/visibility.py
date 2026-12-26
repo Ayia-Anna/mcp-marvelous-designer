@@ -5,6 +5,8 @@ from typing import Literal
 from PIL import Image, ImageChops
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .._plugin.md_bridge.inputs import point_name
+
 
 class VisibilityGoal(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -61,7 +63,7 @@ def reseat_targets(scene, names):
         matches = [p for p in scene["patterns"] if p["name"] == name]
         if len(matches) != 1:
             raise ValueError(f"Expected one pattern named {name}.")
-        point = (matches[0].get("arrangement") or {}).get("ArrangementName")
+        point = point_name(matches[0].get("arrangement"))
         if not point:
             raise ValueError(f"No readable arrangement for {name}.")
         assignments.append(dict(pattern_name=name, arrangement_name=point))

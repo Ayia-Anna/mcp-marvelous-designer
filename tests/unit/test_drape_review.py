@@ -2,8 +2,33 @@ import math
 
 import pytest
 
-from md_mcp_server.tools.vision_tools import fold_readback
+from md_mcp_server.tools.vision_tools import fold_readback, seam_readback
 from md_mcp_server.vision.silhouette import drape_profile
+
+
+def test_turned_state_is_independent_of_pairing_and_fold_data():
+    assert not seam_readback({})["available"]
+    pair = dict(First=dict(ShapeID="p"), Second=dict(ShapeID="line"))
+    doc = dict(
+        PatternList=[dict(ID="p", Name="panel", InternalLineList=[dict(ID="line")])],
+        SeamLinePairGroupList=[
+            dict(PairList=[pair], bIsTurned=True, FoldData=dict(iAngle=180)),
+            dict(PairList=[pair, pair], bIsTurned=False),
+            dict(PairList=[pair], bIsTurned=1),
+        ],
+    )
+    report = seam_readback(dict(export_pattern_json=doc))
+    assert report["total"] == 3 and report["missing"] == 1 and report["turned"] == 1
+    a, b, c = report["groups"]
+    assert a["first"] == dict(pattern="panel")
+    assert a["second"] == dict(pattern="panel", internal_index=0)
+    assert b["turned"] is False and b["pair_count"] == 2 and "first" not in b
+    assert c["turned"] is None
+    doc["PatternList"].append(dict(ID="line", Name="duplicate"))
+    doc["SeamLinePairGroupList"] *= 100
+    report = seam_readback(dict(export_pattern_json=doc))
+    assert report["truncated"] and len(report["groups"]) == 256 and report["turned"] == 100
+    assert report["groups"][0]["second"] is None
 
 
 def test_envelope_with_uneven_hem_and_sparse_bands():

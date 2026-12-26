@@ -650,9 +650,13 @@ async def test_real_stdio_server_handshake_and_tool_call(mock_md_env):
             init = await session.initialize()
             assert "md_search_knowledge" in init.instructions
             tools = await session.list_tools()
-            assert len(tools.tools) == 36
+            assert len(tools.tools) == len({t.name for t in tools.tools})
             assert {
                 "md_search_knowledge",
+                "md_save_project",
+                "md_open_project",
+                "md_export_garment",
+                "md_plan_construction",
                 "md_get_construction_guide",
                 "md_measure_drape",
                 "md_plan_segmented_arc",
@@ -739,3 +743,14 @@ async def test_fabric_metadata_and_absent_texture_sentinels(mock_md_env):
         }
     finally:
         client.close_all()
+
+
+def test_admin_plugin_paths_resolve_the_bundled_code(capsys):
+    from pathlib import Path
+
+    from md_mcp_server import admin_cli
+
+    assert admin_cli.main(["plugin-path"]) == 0
+    paths = json.loads(capsys.readouterr().out)
+    assert all(Path(value).is_file() for value in paths.values())
+    assert (Path(paths["resident_plugin"]).parent / "md_bridge" / "inputs.py").is_file()

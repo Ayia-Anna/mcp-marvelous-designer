@@ -166,9 +166,13 @@ def _normalize(s):
 
 
 def _match(term, query):
+    """Prefer complete terms in natural queries, then shorter lookups within a phrase."""
     if term.isascii():
-        return f" {term} " in f" {query} " or f" {term}s " in f" {query} "
-    return term in query
+        text = f" {query} "
+        if f" {term} " in text or f" {term}s " in text:
+            return True
+        return len(query) >= 2 and f" {query} " in f" {term} "
+    return term in query or (len(query) >= 2 and not query.isascii() and query in term)
 
 
 class Knowledge:
@@ -207,7 +211,7 @@ class Knowledge:
     def _index(self, item):
         terms = [item.title, item.id, *item.terms]
         if isinstance(item, Technique):
-            terms.extend([*item.fixes, *item.signals, *item.templates])
+            terms.extend([*item.fixes, *item.signals])
             templates = item.templates
         elif isinstance(item, Component):
             self._link(item, item.techniques, Technique)
@@ -228,13 +232,20 @@ class Knowledge:
             covered = set().union(*(self.templates[k] for k in item.components))
             if set(templates) - covered:
                 raise ValueError(f"Missing component in {item.id}.")
-            self.construction(item.id)
+            recipe = item
         else:
             self._link(item, [item.combination], Combination)
             templates = self.templates[item.combination]
             terms.append(item.category)
+            recipe = self.by_id[item.combination]
+        if isinstance(item, (Combination, Style)):
             self.construction(item.id)
+            # An update must keep every offered choice buildable, including style defaults.
+            for name, option in recipe.configurations.items():
+                self.construction(item.id, parameters=option.parameters)
+                terms.extend((name, option.title))
         self.templates[item.id] = templates
+        terms.extend(templates)
         self.index[item.id] = sorted({_normalize(t) for t in terms} - {""})
 
     def construction(self, key, body=None, parameters=None, prefix="Draft", require_body=False):
@@ -247,6 +258,10 @@ class Knowledge:
         for alias, params in (parameters or {}).items():
             values[alias] = values.get(alias, {}) | params
         result = resolve(recipe, self.by_id, body or {}, values, prefix, require_body)
+        if recipe.configurations:
+            result["configurations"] = {
+                name: choice.model_dump() for name, choice in recipe.configurations.items()
+            }
         ids = self._technique_ids(recipe)
         checks = {k: self.by_id[k].check for k in [*recipe.components, recipe.id, key]}
         review_ids = [
@@ -348,11 +363,14 @@ class Knowledge:
             matches = [term for term in self.index[key] if _match(term, q)]
             if q and not matches:
                 continue
-            # Avoid counting nested synonyms twice, e.g. a cuff and a cuff band.
-            matched = [
-                t for t in matches if not any(t != other and t in other for other in matches)
-            ]
-            score = sum(10 + min(len(t), 12) for t in matched) + 50 * (q in matched)
+            # Exact and whole-term hits take precedence. When only a fragment
+            # matches, do not award extra points for each phrase that contains it.
+            direct = [t for t in matches if len(t) <= len(q)]
+            matched = [t for t in direct if not any(t != other and t in other for other in direct)]
+            score = sum(10 + min(len(t), 12) for t in matched) + 50 * (q in direct)
+            if not direct and matches:
+                matched = matches
+                score = 1
             hits.append((-score, key, dict(**item.summary(), matched=matched)))
         hits.sort()
         end = offset + limit
@@ -383,6 +401,7 @@ class Knowledge:
                     "joins",
                     "dimensions",
                     "settle_together",
+                    "configurations",
                 }
             )
             detail.update(
@@ -402,6 +421,20 @@ class Knowledge:
                     limit=recipe.limit,
                     example_call=dict(tool="md_plan_construction", arguments=dict(id=key)),
                 )
+                if recipe.configurations:
+                    detail["configurations"] = {
+                        name: dict(
+                            title=choice.title,
+                            applies=choice.applies,
+                            example_call=dict(
+                                tool="md_plan_construction",
+                                arguments=dict(
+                                    id=key, parameters=choice.model_dump()["parameters"]
+                                ),
+                            ),
+                        )
+                        for name, choice in recipe.configurations.items()
+                    }
             result.append(detail)
         return dict(
             guides=result,

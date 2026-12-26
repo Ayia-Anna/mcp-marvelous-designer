@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from mcp.types import ImageContent
@@ -22,6 +23,35 @@ from md_mcp_plugin import MarvelousDesignerMCPBridge
 
 from md_mcp_server.config import ServerConfig
 from md_mcp_server.server import create_server
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("change", "timeout"),
+    [
+        ({"mesh_type": "quad"}, 600),
+        ({"particle_distance_mm": 5}, 600),
+        ({"width_shrinkage_pct": 100}, 12),
+    ],
+)
+async def test_pattern_update_timeout_for_remeshing(tmp_path, change, timeout):
+    mcp, client = create_server(ServerConfig(state_dir=tmp_path, default_timeout_sec=12))
+    client.call = Mock(return_value={"revision": "B"})
+    try:
+        result = await mcp.call_tool(
+            "md_set_pattern_properties",
+            {
+                "expected_revision": "A",
+                "updates": [
+                    {"pattern_name": "Band", "freeze": False},
+                    {"pattern_name": "Panel", **change},
+                ],
+            },
+        )
+        assert not result.is_error
+        assert client.call.call_args.kwargs["timeout_sec"] == timeout
+    finally:
+        client.close_all()
 
 
 class StatefulMD2025Host:
@@ -1479,6 +1509,8 @@ async def test_mesh_review_no_scene_change(phase2_env):
             data["avatar_crossings"]["triangle_pairs"] == 1
             and data["cloth_crossings"]["triangle_pairs"] == 0
         )
+        assert data["cloth_crossings"]["component_pairs"] == []
+        assert "component_pairs" not in data["avatar_crossings"]
         assert data["revision"] == rev and data["visual_review_required"]
         assert (
             await m.call_tool("md_check_surface_crossings", dict(expected_revision="old"))
@@ -1530,3 +1562,406 @@ async def test_assign_library_preset_only_to_selected_pieces(phase2_env):
         assert [p["fabric_index"] for p in host.patterns] == [1, 0]
     finally:
         client.close_all()
+
+
+def _make_pair(d):
+    api = d.host.get("pattern_api")
+    for name in ("A", "B"):
+        api.SetPatternPieceName(api.CreatePatternWithPoints(SQUARE), name)
+    return api
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_dense_sewing_defers_fine_mesh_and_keeps_rollback(offline_phase2, failure):
+    host, d = offline_phase2
+    api = d.host.get("pattern_api")
+    setter = api.SetParticleDistanceOfPattern
+    calls = []
+
+    def set_distance(i, pd):
+        calls.append((i, pd, len(host.seamlines)))
+        if failure and i == 1:
+            return False
+        return setter(i, pd)
+
+    api.SetParticleDistanceOfPattern = set_distance
+    parts = [dict(name=f"P{i}", points=SQUARE) for i in range(13)]
+    parts[0]["particle_distance_mm"] = 5
+    parts[1]["particle_distance_mm"] = 8
+    seams = [
+        dict(
+            pattern_a=f"P{i}",
+            edge_a=1,
+            pattern_b=f"P{i + 1}",
+            edge_b=3,
+            direction_a=True,
+            direction_b=False,
+        )
+        for i in range(12)
+    ]
+    payload = dict(patterns=parts, seams=seams, expected_revision=d.compute_composite_revision())
+    if failure:
+        with pytest.raises(BridgeMethodError):
+            d.dispatch("garment.build_batch", payload)
+        assert not host.patterns and not host.seamlines
+    else:
+        d.dispatch("garment.build_batch", payload)
+        assert [p["pd"] for p in host.patterns] == [5, 8] + [20] * 11
+    assert calls == [(0, 5, 12), (1, 8, 12)]
+
+
+def test_internal_sewing_cannot_skip_checkpoint_or_use_contour_batch(offline_phase2):
+    from md_mcp_server.cad import compile_garment_batch
+    from md_mcp_server.cad.garment_dsl import GarmentDSLCompileError
+
+    host, d = offline_phase2
+    _make_pair(d)
+    args = dict(
+        expected_revision=d.compute_composite_revision(),
+        create_checkpoint=False,
+        seams=[
+            dict(
+                pattern_a="A",
+                pattern_b="B",
+                internal_a=0,
+                edge_a=0,
+                edge_b=0,
+                direction_a=True,
+                direction_b=False,
+            )
+        ],
+    )
+    with pytest.raises(BridgeMethodError, match="requires a checkpoint"):
+        d.dispatch("seamline.segments", args)
+    with pytest.raises(BridgeMethodError, match="seamline.segments"):
+        d.dispatch("garment.build_batch", args)
+    assert not host.seamlines
+    points = [dict(x=x, y=y, type=k) for x, y, k in SQUARE]
+    with pytest.raises(GarmentDSLCompileError, match="md_add_seamlines"):
+        compile_garment_batch(
+            dict(patterns=[dict(name=k, points=points) for k in ("A", "B")], seams=args["seams"])
+        )
+
+
+@pytest.mark.parametrize(
+    "position", [[1, 2], "123", [True, 0, 1], [0, 0.5, 1], [1, 2, 2**31], [1, 2, float("nan")]]
+)
+def test_bad_arrangement_never_writes_first(offline_phase2, position):
+    host, d = offline_phase2
+    _make_pair(d)
+    rev = d.compute_composite_revision()
+    with pytest.raises(BridgeMethodError, match="position_offset"):
+        d.dispatch(
+            "arrangement.set",
+            dict(
+                expected_revision=rev,
+                assignments=[
+                    dict(pattern_name="A", arrangement_index=0),
+                    dict(pattern_name="B", arrangement_index=1, position_offset=position),
+                ],
+            ),
+        )
+    assert not any(p["arrangement"] for p in host.patterns)
+    assert rev == d.compute_composite_revision()
+
+
+def test_unavailable_or_ambiguous_binding_rejected_before_write(offline_phase2):
+    host, d = offline_phase2
+    api = _make_pair(d)
+    rev = d.compute_composite_revision()
+    first = dict(pattern_name="A", arrangement_index=0)
+    second = dict(pattern_name="B", arrangement_name="Torso_Back")
+    host.arrangement_points.append(dict(index=2, Name="Torso_Back"))
+    with pytest.raises(BridgeMethodError, match="ambiguous"):
+        d.dispatch("arrangement.set", dict(expected_revision=rev, assignments=[first, second]))
+    api.SetArrangementPosition = None
+    with pytest.raises(BridgeMethodError, match="SetArrangementPosition"):
+        d.dispatch(
+            "arrangement.set",
+            dict(
+                expected_revision=rev, assignments=[first, dict(second, position_offset=[0, 1, 2])]
+            ),
+        )
+    assert not any(p["arrangement"] for p in host.patterns)
+
+
+@pytest.mark.parametrize("discard", [False, True])
+def test_arrangement_readback_separate_from_3d_placement(offline_phase2, discard):
+    host, d = offline_phase2
+    api = _make_pair(d)
+    if discard:
+        api.SetArrangementPosition = lambda *args: host.patterns[0]["arrangement"].update(
+            offset=[0, 0, 0]
+        )
+    out = d.dispatch(
+        "arrangement.set",
+        dict(
+            expected_revision=d.compute_composite_revision(),
+            assignments=[
+                dict(pattern_name="A", arrangement_name="Torso_Front", position_offset=[0, 10, -5])
+            ],
+        ),
+    )
+    assert not out["placement_3d_verified"] and out["may_require_reset"]
+    item = out["assigned_patterns"][0]
+    assert item["binding_readback_matches"] is True
+    assert item["offset_readback_matches"] is not discard
+
+
+def test_seam_add_rolls_back_partial_native_failure(offline_phase2):
+    host, d = offline_phase2
+    _make_pair(d)
+    host.fail_seam_at_call = 2
+    seams = [
+        dict(pattern_a="A", pattern_b="B", edge_a=i, edge_b=i, direction_a=True, direction_b=False)
+        for i in range(2)
+    ]
+    rev = d.compute_composite_revision()
+    with pytest.raises(BridgeMethodError) as failed:
+        d.dispatch("seamline.add", dict(expected_revision=rev, seams=seams))
+    details = failed.value.extra_data
+    assert details["rollback_status"] == "restored_to_" + details["checkpoint_id"]
+    assert host._seam_calls == 2 and not host.seamlines and len(host.patterns) == 2
+    assert details["current_revision"] == d.compute_composite_revision() != rev
+
+
+def test_failed_fabric_readback_restores_original_preset_and_assignments(offline_phase2, tmp_path):
+    host, d = offline_phase2
+    _make_pair(d)
+    asset = tmp_path / "library" / "cloth.zfab"
+    asset.parent.mkdir()
+    asset.touch()
+    d.policy.read_only_asset_roots.append(asset.parent)
+    api = d.host.get("fabric_api")
+    assign = api.AssignFabricToPattern
+    api.AssignFabricToPattern = lambda idx, pat, opt: True if pat == 1 else assign(idx, pat, opt)
+    with pytest.raises(BridgeMethodError) as failed:
+        d.dispatch(
+            "fabric.assign",
+            dict(
+                expected_revision=d.compute_composite_revision(),
+                resolved_path=str(asset),
+                patterns=["A", "B"],
+            ),
+        )
+    assert "readback mismatch" in str(failed.value)
+    assert failed.value.extra_data["rollback_status"].startswith("restored_to_")
+    assert len(host.fabrics) == 1 and [p["fabric_index"] for p in host.patterns] == [0, 0]
+
+
+def test_explicit_stop_does_not_prevent_next_hot_reload(monkeypatch):
+    import md_mcp_plugin as plugin
+
+    events = []
+    slot = {}
+
+    def stop():
+        events.append("stop")
+        slot["active_bridge"] = None
+        return dict(instance_id="old")
+
+    def start(**kwargs):
+        events.append("start")
+        return dict(instance_id="new", host="localhost", port=0, md_version="test")
+
+    slot["active_bridge"] = SimpleNamespace(stop=stop)
+    monkeypatch.setattr(plugin, "get_or_init_runtime_slot", lambda: slot)
+    monkeypatch.setattr(plugin, "reload_bridge_submodules", lambda: events.append("reload"))
+    monkeypatch.setattr(plugin, "MarvelousDesignerMCPBridge", lambda: SimpleNamespace(start=start))
+    plugin.stop_bridge()
+    plugin.start_bridge()
+    assert events == ["stop", "reload", "start"]
+    assert "md_bridge.timer_pump" not in plugin._RELOADABLE_SUBMODULES
+
+
+def test_placement_uses_one_point_snapshot_and_fresh_values_per_request(offline_phase2):
+    host, d = offline_phase2
+    api = _make_pair(d)
+    calls = []
+
+    def points():
+        calls.append(1)
+        return [dict(ArrangementIndex="0", Name=host.arrangement_points[0]["name"]), "Torso_Back"]
+
+    api.GetArrangementList = points
+    for label in ["Torso_Front", "Updated"]:
+        host.arrangement_points[0]["name"] = label
+        data = d.dispatch(
+            "arrangement.set",
+            dict(
+                expected_revision=d.compute_composite_revision(),
+                assignments=[
+                    dict(pattern_name="A", arrangement_name=label),
+                    dict(pattern_name="B", arrangement_name="Torso_Back"),
+                ],
+            ),
+        )
+        assert all(item["binding_readback_matches"] for item in data["assigned_patterns"])
+    assert len(calls) == 2
+
+
+def test_pattern_creation_rejects_bad_offset_before_checkpoint(offline_phase2):
+    host, d = offline_phase2
+    rev = d.compute_composite_revision()
+    request = dict(
+        name="Test",
+        points=SQUARE,
+        expected_revision=rev,
+        arrangement=dict(arrangement_index=0, position_offset=[1]),
+    )
+    with pytest.raises(BridgeMethodError, match="position_offset"):
+        d.dispatch("pattern.create", request)
+    assert not host.patterns and not d.checkpoints.list_checkpoints()
+    request["arrangement"]["position_offset"] = [0, 0, 10]
+    result = d.dispatch("pattern.create", request)["created_pattern"]
+    assert result["offset_readback_matches"] and not result["placement_3d_verified"]
+
+
+def test_only_sheet_imports_consume_write_slots(offline_phase2):
+    _, d = offline_phase2
+    assert not d.is_mutating("surface.capture")
+    assert d.is_mutating("garment.sheet") and d.is_mutating("garment.sheet_batch")
+    with pytest.raises(BridgeMethodError, match="Stale revision"):
+        d.dispatch(
+            "surface.capture", dict(source="avatar", capture_id="0" * 32, expected_revision="old")
+        )
+
+
+def test_failed_seam_restore_preserves_both_errors(offline_phase2):
+    host, d = offline_phase2
+    _make_pair(d)
+    host.fail_seam_at_call = 1
+    d.host.get("import_api").ImportZprjW = lambda *_args: False
+    seam = dict(
+        pattern_a="A", pattern_b="B", edge_a=0, edge_b=0, direction_a=True, direction_b=False
+    )
+    with pytest.raises(BridgeMethodError, match="rejected by host") as failed:
+        d.dispatch(
+            "seamline.add", dict(expected_revision=d.compute_composite_revision(), seams=[seam])
+        )
+    info = failed.value.extra_data
+    assert info["rollback_status"].startswith("rollback_failed:") and info["inspect_before_retry"]
+    assert d.checkpoints.get_record(info["checkpoint_id"]).file_path.is_file()
+
+
+def _detail_packet():
+    def line(x):
+        return {
+            "PointList": [{"PointType": "Straight", "Position": {"x": x, "y": y}} for y in (0, 50)]
+        }
+
+    return {
+        "PatternList": [
+            dict(
+                Name=name,
+                ID=name,
+                InternalLineList=[
+                    dict(ShapeType=1, IsClosed=False, ID=name + "0", LineList=[line(20), line(30)])
+                ],
+            )
+            for name in ["A", "B"]
+        ],
+        "SeamLinePairGroupList": [],
+    }
+
+
+@pytest.mark.parametrize("mistarget", [False, True])
+def test_internal_seam_uses_real_shape_segment_and_checks_new_group(offline_phase2, mistarget):
+    host, d = offline_phase2
+    api = _make_pair(d)
+    packet = _detail_packet()
+    d._export_pattern_json_temp = lambda: packet
+    calls = []
+
+    def stitch(*args):
+        calls.append(args)
+        host.seamlines.append({"name": "test"})
+        packet["SeamLinePairGroupList"].append(
+            dict(
+                PairList=[
+                    dict(First=dict(ShapeID="A0"), Second=dict(ShapeID="B" if mistarget else "B0"))
+                ]
+            )
+        )
+        return True
+
+    api.AddSeamlinePairGroup = stitch
+    args = dict(
+        expected_revision=d.compute_composite_revision(),
+        seams=[
+            dict(
+                pattern_a="A",
+                pattern_b="B",
+                internal_a=0,
+                edge_a=1,
+                internal_b=0,
+                edge_b=0,
+                direction_a=True,
+                direction_b=True,
+            )
+        ],
+    )
+    if mistarget:
+        with pytest.raises(BridgeMethodError, match="Internal sewing") as failed:
+            d.dispatch("seamline.segments", args)
+        assert failed.value.extra_data["rollback_status"].startswith("restored_to_")
+        assert not host.seamlines
+    else:
+        created = d.dispatch("seamline.segments", args)["created_seams"]
+        assert created[0]["internal_a"] == 0 and created[0]["arc_length_a_mm"] == 50
+    assert calls == [(0, 0, 1, 1, 0, 0, True, True)]
+
+
+def test_unreadable_line_and_invalid_index_fail_before_sewing(offline_phase2):
+    _, d = offline_phase2
+    _make_pair(d)
+    d._export_pattern_json_temp = _detail_packet
+    for k in (False, -1, 1):
+        args = dict(
+            expected_revision=d.compute_composite_revision(),
+            seams=[
+                dict(
+                    pattern_a="A",
+                    pattern_b="B",
+                    internal_a=k,
+                    edge_a=0,
+                    edge_b=0,
+                    direction_a=True,
+                    direction_b=True,
+                )
+            ],
+        )
+        with pytest.raises(BridgeMethodError, match="open internal shape"):
+            d.dispatch("seamline.segments", args)
+    assert not d.checkpoints.list_checkpoints()
+
+
+def test_fabric_texture_targets_shared_fabric_and_validates_assignment(offline_phase2, tmp_path):
+    from PIL import Image
+
+    _, d = offline_phase2
+    _make_pair(d)
+    api = d.host.get("fabric_api")
+    files = {}
+    api.SetBaseTextureMapImageGivenFilePathW = lambda path, idx: files.update({idx: path})
+    api.GetBaseTextureMapImageFilePathW = lambda idx: files.get(idx, "NONE")
+    path = tmp_path / "fabric.png"
+    d.policy.read_only_asset_roots.append(tmp_path)
+
+    def apply():
+        return d.dispatch(
+            "fabric.texture",
+            dict(fabric_index=0, path=str(path), expected_revision=d.compute_composite_revision()),
+        )
+
+    path.write_bytes(b"x" * 100)
+    with pytest.raises(BridgeMethodError, match="PNG"):
+        apply()
+    assert not files and not d.checkpoints.list_checkpoints()
+    Image.new("RGB", (4, 4), "red").save(path)
+    result = apply()
+    assert result["affected_patterns"] == ["A", "B"] and files[0] == str(path)
+    api.GetBaseTextureMapImageFilePathW = lambda idx: "unrelated.png"
+    with pytest.raises(BridgeMethodError, match="not confirmed") as failed:
+        apply()
+    assert failed.value.extra_data["rollback_status"].startswith("restored_to_")

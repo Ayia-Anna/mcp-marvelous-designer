@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import os
 import time
 import uuid
@@ -18,6 +17,7 @@ from .capability_probe import (
     tier_at_least,
 )
 from .checkpoint_ring import CheckpointRingManager
+from .detailing import texture_handler
 from .errors import (
     ERR_AMBIGUOUS_PATTERN_NAME,
     ERR_FABRIC_NOT_FOUND,
@@ -31,12 +31,15 @@ from .errors import (
 from .handlers_authoring import AuthoringHandlersMixin
 from .operations import OperationConflictError, OperationManager
 from .policy import PolicyViolationError, SecurityPolicy
+from .project_io import project_handlers
+from .readback import _probe_line_lengths
+from .simulation import SimulationHandlersMixin
 from .spatial import SpatialMixin
 
 MUTATING_METHODS = frozenset(
     {
         "view.capture",
-        "surface.capture",
+        "garment.sheet_batch",
         "garment.sheet",
         "operation.cancel",
         "project.new",
@@ -49,6 +52,8 @@ MUTATING_METHODS = frozenset(
         "pattern.delete",
         "garment.build_batch",
         "seamline.add",
+        "seamline.segments",
+        "fabric.texture",
         "fabric.add",
         "fabric.assign",
         "fabric.build_material",
@@ -84,30 +89,7 @@ def _try_parse_json(raw: Any) -> Any:
     return raw
 
 
-def _probe_line_lengths(p_api: Any, pattern_index: int, max_lines: int = 1024) -> list[float]:
-    """Probe valid line indices for a pattern via GetLineLength when explicit line count is absent."""
-    get_len = getattr(p_api, "GetLineLength", None)
-    if not callable(get_len):
-        return []
-    lengths: list[float] = []
-    for line_idx in range(max_lines):
-        try:
-            val = get_len(pattern_index, line_idx)
-        except Exception:
-            break
-        if val is None:
-            break
-        if not isinstance(val, (float, int)) or not math.isfinite(val):
-            break
-        fval = float(val)
-        # MD C++ returns negative or 0.0 when line_idx is out of range
-        if fval <= 0.0:
-            break
-        lengths.append(round(fval, 4))
-    return lengths
-
-
-class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin):
+class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin, SimulationHandlersMixin):
     """Executes internal JSON-RPC methods on Marvelous Designer's main GUI thread."""
 
     def __init__(
@@ -154,6 +136,8 @@ class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin):
             "view.capture": self._handle_view_capture,
             "surface.capture": self._surface_capture,
             "garment.sheet": self._sheet_import,
+            "garment.sheet_batch": self._sheet_batch_import,
+            **project_handlers(self),
             # Phase 2 authoring, checkpoint, arrangement, wind & simulation RPCs
             "checkpoint.list": self._handle_checkpoint_list,
             "checkpoint.create": self._handle_checkpoint_create,
@@ -164,6 +148,8 @@ class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin):
             "pattern.delete": self._handle_pattern_delete,
             "garment.build_batch": self._handle_garment_build_batch,
             "seamline.add": self._handle_seamline_add,
+            "seamline.segments": self._handle_seamline_add,
+            "fabric.texture": texture_handler(self),
             "avatar.import_with_points": self._handle_avatar_import,
             "arrangement.set": self._handle_arrangement_set,
             "arrangement.reset": self._handle_arrangement_reset,
@@ -404,6 +390,7 @@ class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin):
         seamlines: list[dict[str, Any]] | None = None,
     ) -> str:
         p_meta = project_meta if project_meta is not None else self._collect_project_meta()
+        p_meta = self.checkpoints.revision_identity(p_meta)
         av_list = avatars if avatars is not None else self._collect_avatars_snapshot()
         pat_list = patterns if patterns is not None else self._collect_patterns_snapshot()
         fab_list = fabrics if fabrics is not None else self._collect_fabrics_snapshot(pat_list)
@@ -413,6 +400,7 @@ class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin):
             "instance_id": self.instance_id,
             "project_name": p_meta.get("project_name"),
             "project_path": p_meta.get("project_path"),
+            "working_copy_epoch": p_meta["working_copy_epoch"],
             "avatars": av_list,
             "patterns": pat_list,
             "fabrics": fab_list,
@@ -527,6 +515,7 @@ class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin):
             "uptime_sec": round(time.time() - self.started_at, 2),
             "requests_handled": self.requests_handled,
             "project": proj_meta,
+            **self.checkpoints.working_copy_notice(),
             "revision": rev,
             "revision_error": revision_error,
             "revision_blind_spots": [
@@ -585,6 +574,8 @@ class SceneBridgeDispatcher(AuthoringHandlersMixin, SpatialMixin):
             "instance_id": self.instance_id,
             "revision": rev,
             "project": proj_meta,
+            **self.checkpoints.working_copy_notice(),
+            "sheet_transport": "obj_manifest_v1",
             "avatar_count": len(avatars),
             "avatars": avatars,
             "pattern_count": len(patterns),

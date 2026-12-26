@@ -1,20 +1,14 @@
 """Read-only retrieval for planning and troubleshooting."""
 
-from mcp.types import ToolAnnotations
-
 from ..knowledge import Knowledge
 from ..protocol import BridgeRPCError
-from .common import error_result, ok_result
+from .common import OFFLINE, error_result, ok_result
 
 
 def register_knowledge_tools(mcp, knowledge: Knowledge):
-    offline = ToolAnnotations(
-        read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
-    )
-
     @mcp.tool(
         name="md_search_knowledge",
-        annotations=offline,
+        annotations=OFFLINE,
         description=(
             "Start here before construction or troubleshooting. Search reusable techniques by part, "
             "mechanism or symptom in Chinese or English (e.g. 'lapel', '袖口抽褶', '领尖翘起'). "
@@ -42,7 +36,7 @@ def register_knowledge_tools(mcp, knowledge: Knowledge):
 
     @mcp.tool(
         name="md_get_construction_guide",
-        annotations=offline,
+        annotations=OFFLINE,
         description=(
             "Read 1..6 IDs from search or knowledge.ids. Follow used_by up to assemblies and styles, "
             "components and techniques down to parts and operations. Returns relevant inputs, steps, "
@@ -60,7 +54,7 @@ def register_knowledge_tools(mcp, knowledge: Knowledge):
 
     @mcp.tool(
         name="md_plan_construction",
-        annotations=offline,
+        annotations=OFFLINE,
         description=(
             "Resolve a combination or style ID into measured mm paper patterns and ordered dry-run "
             "requests offline. Inspect steps[].block, then override parameters by block name. "

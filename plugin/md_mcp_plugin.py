@@ -41,6 +41,12 @@ _RELOADABLE_SUBMODULES = (
     "md_bridge.operations",
     "md_bridge.camera",
     "md_bridge.checkpoint_ring",
+    "md_bridge.inputs",
+    "md_bridge.detailing",
+    "md_bridge.readback",
+    "md_bridge.bindings",
+    "md_bridge.project_io",
+    "md_bridge.sheet_geometry",
     "md_bridge.simulation",
     "md_bridge.handlers_authoring",
     "md_bridge.spatial",
@@ -51,6 +57,7 @@ _RELOADABLE_SUBMODULES = (
 
 def reload_bridge_submodules() -> None:
     """Reload md_bridge code modules in dependency order after tearing down an old instance."""
+    importlib.invalidate_caches()
     for mod_name in _RELOADABLE_SUBMODULES:
         mod = sys.modules.get(mod_name)
         if mod is not None:
@@ -152,7 +159,8 @@ def start_bridge() -> dict[str, Any]:
     prev_bridge: MarvelousDesignerMCPBridge | None = slot.get("active_bridge")
     if prev_bridge is not None:
         prev_bridge.stop()
-        reload_bridge_submodules()
+    # An explicit stop clears the active slot but leaves imported modules cached.
+    reload_bridge_submodules()
 
     # Re-bind reloaded classes after interactive hot-reload
     from md_bridge.capability_probe import HostModules as _HM

@@ -16,7 +16,9 @@ from .tools import (
     register_simulation_tools,
     register_vision_tools,
 )
+from .tools.fold_tools import register_fold_tools
 from .tools.knowledge_tools import register_knowledge_tools
+from .tools.project_tools import register_project_tools
 from .tools.review_tools import register_review_tool
 
 
@@ -55,15 +57,19 @@ def create_server(
             f"Offline construction library. {discovery}Other tools in examples require a separate enabled toolset."
             if offline_only
             else f"Marvelous Designer MCP Server. {discovery}"
-            "Use md_list_instances when multiple Marvelous Designer windows are open, "
-            "call md_get_status and md_get_scene_summary to obtain the active composite revision, "
-            "for measured garments or home textiles consult md_list_pattern_templates and preview md_build_pattern_template, "
-            "For independent gathered or flared panels consider fullness_panel. For temporary holds, local pulls and staged relaxation consult md_plan_tension. Checkpoint first and verify free edges. "
-            "For continuous cloth without markers preview md_place_surface_sheet. Check native views and md_check_surface_crossings before confirming and after release. Use md_plan_layers in support order, usually inside out. Within garments consider draft.assembly and piece_stage. Inspect placement and settle each supported group before adding another. Never globally reset fitted pieces. "
-            "preflight multi-pattern garments with md_build_garment_batch(dry_run=True), "
-            "always pass expected_revision on mutations, bind available Avatar points or visually verify and confirm non-anchor placements by exact pattern name "
-            "before calling md_simulate_drape, verify draping with md_review_drape or md_capture_views, "
-            "and use md_restore_checkpoint to roll back blown-up simulations."
+            "For a custom component list use md_plan_layers. For one template or a scheduled stage, "
+            "consult md_list_pattern_templates and preview md_build_pattern_template. "
+            "Use md_build_garment_batch(dry_run=True) for custom 2D geometry. "
+            "For marker-free placement preview md_place_surface_sheet directly. "
+            "For repeated sectors plan with md_plan_segmented_arc and follow each stage's place_preview. "
+            "Use fullness_panel for independent gathered or flared panels and md_plan_tension for temporary holds. "
+            "Choose the active instance with md_list_instances. Read md_get_scene_summary before writes "
+            "and pass expected_revision. Check the active save path and use md_save_project for a permanent copy. "
+            "Settle supported groups in order, usually inside out. Check draft.assembly and piece_stage. "
+            "Inspect views and md_check_surface_crossings before simulation and after release. "
+            "An anchor binding alone cannot verify placement. Never globally reset fitted layers. "
+            "Confirm unanchored pieces by exact name before md_simulate_drape. "
+            "Review with md_review_drape or md_capture_views. Restore a checkpoint if simulation fails."
         ),
     )
 
@@ -76,6 +82,8 @@ def create_server(
         register_inspect_tools(mcp, client, cfg)
     if "authoring" in cfg.toolsets:
         register_authoring_tools(mcp, client, cfg, knowledge)
+        register_project_tools(mcp, client, cfg)
+        register_fold_tools(mcp, cfg)
     if "simulation" in cfg.toolsets:
         simulate = register_simulation_tools(mcp, client, cfg)
     if "vision" in cfg.toolsets:

@@ -11,7 +11,9 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import stat
 import time
 import uuid
 from dataclasses import dataclass
@@ -23,6 +25,18 @@ from .errors import ERR_CHECKPOINT_FAILED, BridgeMethodError
 from .policy import SecurityPolicy
 
 DEFAULT_MAX_RING_ENTRIES = 8
+
+
+@dataclass
+class _WorkingCopy:
+    path: Path
+    signature: tuple[int, int, int, int]
+    original: dict[str, Any] | None
+
+
+def _signature(path):
+    info = path.stat()
+    return info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino
 
 
 @dataclass
@@ -70,34 +84,81 @@ class CheckpointRingManager:
         self.checkpoints_dir = runtime_dir.resolve() / "checkpoints"
         self.max_entries = max(2, int(max_entries))
         self._records: list[CheckpointRecord] = []
-        self._working: tuple[Path, int, int] | None = None
+        self._working: _WorkingCopy | None = None
+        self._identity: dict[str, Any] | None = None
+        self._working_epoch = 0
 
-    def _track_working_copy(self, path: Path) -> None:
-        # MD 2025.1 treats both import and export as a change of active document.
-        # Never give the host a path that belongs to a protected ring record.
-        active = self.host.current_project_path()
-        if not active or Path(active).resolve() != path:
-            return
+    def revision_identity(self, project: dict[str, Any]) -> dict[str, Any]:
+        """Alias only the MD-created save target, never a user-initiated document switch."""
+        current = project.get("project_path")
+        if self._working:
+            if current and Path(current).resolve() == self._working.path:
+                project = self._working.original or project
+            else:
+                # Switching back to even the *same* source document must stale handles.
+                self._working_epoch += 1
+                self._working = None
+        self._identity = {k: project.get(k) for k in ("project_path", "project_name")}
+        return dict(self._identity, working_copy_epoch=self._working_epoch)
+
+    def _retire_copy(self) -> None:
+        """Called only after the host has positively activated a different path."""
         old = self._working
-        info = path.stat()
-        self._working = (path, info.st_size, info.st_mtime_ns)
-        if old and old[0] != path:
+        self._working = None
+        if old is not None:
             try:
-                previous = old[0].stat()
-                if (previous.st_size, previous.st_mtime_ns) == old[1:] and not old[0].is_symlink():
-                    old[0].unlink()
+                if not old.path.is_symlink() and _signature(old.path) == old.signature:
+                    old.path.unlink()
             except OSError:
                 pass
 
+    def saved_as(self, path: Path) -> None:
+        if self._working and self._working.path != path:
+            self._retire_copy()
+            self._working_epoch += 1
+
+    def _track_working_copy(
+        self, path: Path, *, checkpoint: bool = False, preserve_old: bool = False
+    ) -> None:
+        # MD 2025.1 treats both import and export as a change of active document.
+        # Never give the host a path that belongs to a protected ring record.
+        active = self.host.current_project_path()
+        if not active or Path(active).resolve() != path or path.is_symlink():
+            return
+        if self._working and self._working.path == path:
+            return
+        signature = _signature(path)
+        if not preserve_old:
+            self._retire_copy()
+        self._working = _WorkingCopy(path, signature, self._identity if checkpoint else None)
+
     def working_copy_notice(self) -> dict[str, Any]:
-        if self._working:
-            current = self.host.current_project_path()
-            if current and Path(current).resolve() == self._working[0]:
-                return {
-                    "working_copy_active": True,
-                    "save_notice": "MD is editing a temporary working copy. Use Save As outside the runtime directory to keep changes.",
-                }
-        return {}
+        notice = {}
+        current = self.host.current_project_path()
+        active = Path(current) if current else None
+        if active and (
+            (self._working and self._working.path == active)
+            or active.is_relative_to(self.policy.private_runtime_dir)
+        ):
+            notice.update(
+                working_copy_active=True,
+                working_copy_path=str(active),
+                save_notice="Ctrl+S writes a private working copy. Use md_save_project or Save As to a new authorized .zprj to keep edits.",
+            )
+        try:
+            retained = {p: size for p, size in self._private_files("work_") if p != active}
+        except (BridgeMethodError, OSError, RuntimeError):
+            # Status reporting must not turn a successful mutation into a failure.
+            notice["recovery_notice"] = "Cannot inspect retained private copies."
+            return notice
+        if retained:
+            notice.update(
+                retained_copy_count=len(retained),
+                retained_copy_bytes=sum(retained.values()),
+                retained_copies=[str(p) for p in sorted(retained)[:8]],
+                recovery_notice="Possibly edited private copies retained and counted against quota. Review before manual cleanup.",
+            )
+        return notice
 
     @staticmethod
     def _copy_project(source: Path, destination: Path) -> None:
@@ -118,12 +179,34 @@ class CheckpointRingManager:
             )
         return self.checkpoints_dir
 
+    def _private_files(self, prefix: str = ""):
+        if (
+            self.checkpoints_dir.resolve() != self.checkpoints_dir
+            or self.checkpoints_dir.is_symlink()
+        ):
+            raise BridgeMethodError(ERR_CHECKPOINT_FAILED, "Invalid checkpoint directory.")
+        try:
+            with os.scandir(self.checkpoints_dir) as entries:
+                for entry in entries:
+                    name = entry.name.lower()
+                    if not name.startswith(prefix) or not name.endswith(".zprj"):
+                        continue
+                    try:
+                        info = entry.stat(follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue
+                    if stat.S_ISREG(info.st_mode):
+                        yield Path(entry.path), info.st_size
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            raise BridgeMethodError(
+                ERR_CHECKPOINT_FAILED, "Cannot inspect checkpoint quota."
+            ) from exc
+
     def total_bytes(self) -> int:
-        total = 0
-        for rec in self._records:
-            if rec.file_path.is_file():
-                total += rec.file_path.stat().st_size
-        return total
+        # Includes active, user-saved and unregistered copies. Never evict those.
+        return sum(size for _, size in self._private_files())
 
     def list_checkpoints(self) -> list[dict[str, Any]]:
         return [rec.to_public_dict() for rec in self._records if rec.file_path.is_file()]
@@ -195,6 +278,10 @@ class CheckpointRingManager:
         chk_file = chk_dir / f"{chk_id}.zprj"
         work_file = chk_dir / f"work_{uuid.uuid4().hex}.zprj"
         pre_path = self.host.current_project_path()
+        if self.total_bytes() > quota_bytes:
+            raise BridgeMethodError(
+                ERR_CHECKPOINT_FAILED, "Checkpoint directory exceeds quota. Review retained copies."
+            )
 
         try:
             ret = self.host.call_path_api("export_api", "ExportZPrj", str(work_file), False)
@@ -216,15 +303,18 @@ class CheckpointRingManager:
             active = self.host.current_project_path()
             if not active or Path(active).resolve() == work_file:
                 self._copy_project(work_file, chk_file)
-                self._track_working_copy(work_file)
+                self._track_working_copy(work_file, checkpoint=True)
             else:
                 work_file.rename(chk_file)
-            self._reserve_slot(quota_bytes - size_bytes, pinned)
+            # The new checkpoint and current working copy are already on disk.
+            self._reserve_slot(quota_bytes, pinned)
         except Exception as exc:
             active = self.host.current_project_path()
             chk_file.unlink(missing_ok=True)
             if active and Path(active).resolve() != work_file:
                 work_file.unlink(missing_ok=True)
+            elif work_file.is_file():
+                self._track_working_copy(work_file, checkpoint=True, preserve_old=True)
             if isinstance(exc, BridgeMethodError):
                 raise
             raise BridgeMethodError(
@@ -277,6 +367,37 @@ class CheckpointRingManager:
         except Exception:
             return None
 
+    def import_private_copy(self, source: Path, *, require_active: bool = False) -> bool:
+        """Load a full project without ever making its source a Ctrl+S target."""
+        work_file = self._ensure_dir() / f"work_{uuid.uuid4().hex}.zprj"
+        quota = self.policy.checkpoint_quota_mb * 1024 * 1024
+        used = self.total_bytes()
+        if self._working and self._working.path.is_file():
+            if _signature(self._working.path) == self._working.signature:
+                used -= self._working.signature[0]
+        if used + source.stat().st_size > quota:
+            raise BridgeMethodError(ERR_CHECKPOINT_FAILED, "Insufficient working copy quota.")
+        opt = self._build_import_zprj_option()
+        fn, _ = self.host.resolve_func("import_api", "ImportZprj", prefer_wide=True)
+        called = False
+        ok = False
+        try:
+            self._copy_project(source, work_file)
+            # Never retry a potentially partial project replacement.
+            called = True
+            ok = fn(str(work_file), opt) if opt is not None else fn(str(work_file))
+            if require_active and ok is True:
+                current = self.host.current_project_path()
+                if not current or Path(current).resolve() != work_file:
+                    raise ValueError("Active project does not match the requested working copy.")
+            return ok
+        finally:
+            current = self.host.current_project_path()
+            if not called or (current and Path(current).resolve() != work_file):
+                work_file.unlink(missing_ok=True)
+            elif work_file.is_file():
+                self._track_working_copy(work_file, preserve_old=ok is not True)
+
     def restore_checkpoint(
         self,
         checkpoint_id: str,
@@ -308,16 +429,7 @@ class CheckpointRingManager:
             "checkpoint_id": checkpoint_id,
         }
         try:
-            work_file = self._ensure_dir() / f"work_{uuid.uuid4().hex}.zprj"
-            self._copy_project(target.file_path, work_file)
-            opt = self._build_import_zprj_option()
-            fn, _ = self.host.resolve_func("import_api", "ImportZprj", prefer_wide=True)
-            # Never re-run a project replacement after a potentially partial native call.
-            ok = fn(str(work_file), opt) if opt is not None else fn(str(work_file))
-            self._track_working_copy(work_file)
-            current = self.host.current_project_path()
-            if current and Path(current).resolve() != work_file:
-                work_file.unlink(missing_ok=True)
+            ok = self.import_private_copy(target.file_path)
         except Exception as exc:
             raise BridgeMethodError(
                 ERR_CHECKPOINT_FAILED,

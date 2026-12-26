@@ -61,7 +61,7 @@
     },
     {
       "id": "assembly.join",
-      "revision": 1,
+      "revision": 4,
       "title": "分段接合与同面叠缝",
       "terms": [
         "缝合",
@@ -75,7 +75,16 @@
         "seam",
         "stitching",
         "sewing",
-        "turned"
+        "turned",
+        "翻转缝",
+        "普通缝",
+        "缝型切换",
+        "turned seam",
+        "内部线缝合",
+        "内线缝合",
+        "内线对缝",
+        "internal seam",
+        "internal line sewing"
       ],
       "applies": "相邻纸样或独立组件接到既有支撑边",
       "inputs": [
@@ -86,17 +95,23 @@
       "steps": [
         "局部连接先用 edge_splits 分直边，改拓扑后重查 edge_ids、实际轮廓与弧长。",
         "沿材料逐端追踪同侧对应点。逆时针对接通常首对尾，同面覆盖可能首对首。",
-        "跨阶段同组件由模板连接。跨组件按 support_index 和 external_seams 复核后另加缝，首次模拟前接好。"
+        "跨阶段同组件由模板连接。跨组件按 support_index 和 external_seams 复核后另加缝，首次模拟前接好。",
+        "用 md_capture_views 读回二维标线。md_add_seamlines 接合开放直线时，internal_a 或 internal_b 取对应片内从零计的形状序号，edge_a 或 edge_b 取该形状内从零计的线段号。轮廓侧省略对应的 internal 字段，使用实际轮廓边号。",
+        "从二维读回的 native_seams 找到对应缝组，分别核对 turned、缝向与折角。turned 为空表示未读到。多段合并为一组时看 pair_count，并复核每段的实际覆盖，不能仅凭组数判断是否漏缝。",
+        "在支持的未加密工程副本上，可用 md_prepare_seam_copy 对照轮廓间的缝型。按实际用途逐组选取目标，expected_group_count 取 native_seams.total。核对从零计的 index、名称、配对数与原状态，预览后用 preview_id 另存。重新打开副本核对改动范围，再短算和续算。",
+        "按唯一片名、两端和长度复核 seam_candidate。已有线或拓扑变化时先排重并重新编号。把确认的候选放入 seams，传最新 expected_revision 并启用 create_checkpoint。用 md_list_seamlines 和短算检查真实接合。"
       ],
       "check": "隔离每层，检查有无跨身缝、重复缝及反向拉扯。",
       "fixes": {
         "接缝扭转": "先查左右、首尾与内外片，放量不能修复方向错误。",
         "边长不匹配": "核对实际缝长及有意吃量。只对设计要收缩的边允许抽褶。"
       },
-      "limit": "端点配对不能设置 Turned 缝型。已占边仅在明确设计共边的构造中复用。",
+      "limit": "端点配对不能设置 Turned。离线缝型修改仅在 MD 2025.1.107 验证，涉及内部线、记录冲突或无法核对目标时需在 MD 中检查。已占边仅在明确设计共边的构造中复用。",
       "related": [
         "assembly.sequence",
-        "volume.gather"
+        "volume.gather",
+        "volume.triplet",
+        "assembly.trim"
       ],
       "templates": [],
       "signals": [
@@ -106,8 +121,90 @@
       "tools": [
         "md_inspect_pattern",
         "md_list_seamlines",
-        "md_add_seamlines"
+        "md_add_seamlines",
+        "md_prepare_seam_copy",
+        "md_capture_views"
       ]
+    },
+    {
+      "id": "assembly.trim",
+      "revision": 4,
+      "title": "独立贴带与横向对位",
+      "terms": [
+        "横饰带",
+        "压条",
+        "横向嵌条",
+        "独立饰带",
+        "下摆贴条",
+        "横条",
+        "贴带",
+        "饰条",
+        "装饰带",
+        "贴带穿插",
+        "饰带自交",
+        "trim crossing",
+        "ribbon penetration",
+        "applied trim",
+        "hem stripe",
+        "ribbon trim",
+        "applied band"
+      ],
+      "applies": "需要独立材料、真实厚度或贴带接缝时另裁带片。只需花纹可用材质处理。",
+      "inputs": [
+        "主体展开时的贴合线长度",
+        "贴带宽度与净距",
+        "下缘到成品边的偏移",
+        "端点与折边位置"
+      ],
+      "steps": [
+        "先区分表面贴带、承重收口带和接长边。表面贴带沿原片的材料路径取长，穿过褶面时展开量取，不能直接使用收后的围长。",
+        "分别读回两片在接合方向上的缩率。沿纸样宽向或高向的直缝，可用展开长乘对应百分比估算无约束长度。斜缝或曲线按两轴分别缩放后逐段量取。先排除非预期的长缝差量，保留有意设计的吃量。",
+        "让贴带沿主体材料坐标跟随折峰与折谷，在每个褶面沿局部外法线留出厚度。回折面的外侧可能朝向环心，按统一半径外推容易穿过回折。暂稳主体，先短算贴带，再释放主体联算。",
+        "按成品边定位，单独留出折回量。trim_offset 为最低一条的下缘与成品边的距离，trim_gap 是相邻带间净距。两条长缝各核对一次方向，短端与闭合缝分开检查。",
+        "保持主体的折向和折口可见。横带随褶面一起折时先按展开材料逐段对位，若在已成形的主片上加带，先让带片沿起伏预排。",
+        "保存整片预览的 pleat_plans，核对 pending_joins 中每个 trim 项的 seam_candidate。三段片的贴带在两侧边缘向内留窄余边，按 assembly.join 用 md_add_seamlines 接合带片与主体的上下两对内线。复核短端已有的缝线。只固定短端时不能释放带片。"
+      ],
+      "check": "沿折沟连续贴合，无横跨褶口的悬空段或拉平折峰的短缝。贴带不侵占下摆折回空间。",
+      "fixes": {
+        "饰带悬空": "核对上下两条接合线、短端与材料顺序，确认已缝而非仅有标线。",
+        "饰带过紧": "按主体展开路径复量贴带，分开检查贴带材质、横向缩率和缝长。",
+        "贴带自由边穿插": "先查交点在缝线内还是外侧余边。若长向已经对齐，在同一存档上小幅改变贴带短向缩率，检查双缝间距、余边翻卷和折峰。对照实际布纹方向，避免统一放大整片。解冻后续算多次，再从初排复验。",
+        "细化后贴带穿过折峰": "先恢复原网格，对照主体与贴带相近的粒距。仅在成形后单独重划窄带，可能增加相交的褶位。按每条带实际涉及的褶位比对，另检查内线对位、局部净空和贴带朝向。需要更细时从初排副本重试，同步检查支撑面。"
+      },
+      "limit": "独立带片会改变重量和抗弯。生成纸样和接合标线不代表已贴合，材质色带不产生独立物理层。",
+      "related": [
+        "assembly.join",
+        "assembly.extension",
+        "volume.crease",
+        "inspection.material",
+        "inspection.crossing"
+      ],
+      "templates": [
+        "pleat_grid",
+        "pleated_skirt"
+      ],
+      "default_for": [],
+      "signals": [
+        "param:trim_count"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_set_pattern_properties",
+        "md_list_seamlines",
+        "md_capture_views",
+        "md_check_surface_crossings",
+        "md_add_seamlines"
+      ],
+      "preview": {
+        "component": "pleat_grid",
+        "parameters": {
+          "grid_mode": "triplet",
+          "repeat_count": 5,
+          "pitch": 28,
+          "length": 300,
+          "trim_count": 1
+        }
+      }
     },
     {
       "id": "assembly.sleeve",

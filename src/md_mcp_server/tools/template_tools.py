@@ -8,15 +8,15 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 
 from ..cad.arrangement import apply_anchor_offsets, plan_arrangement
-from ..cad.assembly import select_stage
+from ..cad.assembly import filter_fold_edits, select_stage
 from ..cad.blocks import catalog, generate
 from ..cad.blocks.pleats import folded_mesh
-from ..cad.tension import Grip, Pull, Scale, schedule
+from ..cad.tension import DeltaInput, GripInput, PullInput, ScaleInput, schedule
 from ..cad.wardrobe import Layer, plan
 from ..ipc_client import BridgeClientManager
 from ..knowledge import Knowledge
 from ..protocol import BridgeRPCError
-from .common import error_result, json_text, ok_result
+from .common import OFFLINE, error_result, json_text, ok_result
 
 
 def _bind_presets(patterns: list[dict], presets: dict[str, str]) -> list[dict]:
@@ -60,6 +60,7 @@ def _stage(info, order, stage, dry_run):
     active = set(groups[stage])
     info["wear_stage"] = stage
     info["patterns"] = [p for p in info["patterns"] if p["ref"] in active]
+    filter_fold_edits(info)
     info["seams"] = [
         j for j in info["seams"] if j["pattern_a"] in active and j["pattern_b"] in active
     ]
@@ -79,14 +80,21 @@ def register_template_tools(
 ) -> None:
     @mcp.tool(
         name="md_plan_tension",
-        description="Offline. Plan free-edge traction with temporary frozen helpers (grips), elastic contraction, temporary width/height shrinkage and staged unfreezing. Use measured lengths, world target endpoints in contour order and a perpendicular tail offset in mm. release_groups lists initially free carriers in unfreeze order. Checkpoint first. No native pins.",
+        annotations=OFFLINE,
+        description=(
+            "Offline. Plan free-edge traction with temporary frozen helpers (grips), elastic contraction, "
+            "temporary width/height shrinkage and staged unfreezing. Use measured lengths, world target "
+            "endpoints in contour order and a perpendicular tail offset in mm. After placement check "
+            "edge_review.contact_edge and endpoint direction before sewing. release_groups lists initially "
+            "free carriers in unfreeze order. Checkpoint first. No native pins."
+        ),
     )
     def plan_tension(
-        pulls: list[Pull] | None = None,
-        scales: list[Scale] | None = None,
+        pulls: list[PullInput] | None = None,
+        scales: list[ScaleInput] | None = None,
         release_groups: list[list[str]] | None = None,
-        max_delta_pct: int = 10,
-        grips: list[Grip] | None = None,
+        max_delta_pct: DeltaInput = 10,
+        grips: list[GripInput] | None = None,
     ) -> CallToolResult:
         try:
             data = schedule(pulls or [], scales or [], release_groups or [], max_delta_pct, grips)
@@ -108,7 +116,8 @@ def register_template_tools(
 
     @mcp.tool(
         name="md_plan_layers",
-        description="Plan components in support order, usually inside first. Return assembly groups, separate build requests, ease and colour review. attachments link free named edges across components and return external_seams to add before simulation. support_path budgets a panel edge or strip in material order without placing it. No scene changes. Choose components from md_list_pattern_templates.",
+        annotations=OFFLINE,
+        description="Offline plan for a custom list of components, usually inside first. For a library ID use md_plan_construction. Return assembly groups, separate build requests, ease and colour review. attachments link free named edges across components and return external_seams to add before simulation. support_path budgets a panel edge or strip in material order without placing it. No scene changes. Choose components from md_list_pattern_templates.",
     )
     def plan_layers(
         layers: list[Layer],
@@ -145,6 +154,7 @@ def register_template_tools(
 
     @mcp.tool(
         name="md_list_pattern_templates",
+        annotations=OFFLINE,
         description=(
             "List apparel, drape and home textile blocks. Pass a template name for body and parameter "
             "fields, measurement definitions, units, defaults and bounds. Search md_search_knowledge for methods and symptoms. Offline, read-only."
@@ -162,7 +172,7 @@ def register_template_tools(
     @mcp.tool(
         name="md_build_pattern_template",
         description=(
-            "Draft a sewing prototype from measurements. Consult md_get_construction_guide for knowledge.ids. "
+            "Preview or build one measured template or a scheduled stage. For custom assemblies use md_plan_layers first. "
             "Preview draft.assembly. To settle pieces in support order pass one-based piece_stage and optionally piece_groups. "
             "Keep the same prefix and parameters. Cross-stage seams are added when both endpoints exist. "
             "Inspect and simulate each supported group before continuing. "
@@ -179,6 +189,7 @@ def register_template_tools(
             "[dx,dy,dz] to live anchors with auto_arrange. Host offsets may be ignored. "
             "include_fold_mesh returns 3D reference panels, not applied MD crease angles. "
             "Use pleat_grid to prepare a free flat panel with three edge intervals per repeat for native Pleats Fold and Pleats Sewing. "
+            "For sewn returns set grid_mode=triplet, or waist_finish=triplet on pleated_skirt. Finish each stage's pending_joins and verify native angles before simulation. "
             "layers optionally maps piece roles to nonnegative integer layer numbers. "
             "Preview first (default). To create, "
             "repeat with dry_run=false and expected_revision. Cross-stage seams use a second write. Inspect failures before restoring the pre-stage checkpoint."

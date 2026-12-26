@@ -7,6 +7,11 @@ def suggested(roles):
     # Insets replace part of the body. Loose overlays can wait until the body settles.
     groups = []
     roles = set(roles)
+    trims = sorted(r for r in roles if r.startswith("Trim") and r[4:].isdigit())
+    if {"Band", "Pleats"} <= roles and roles == {"Band", "Pleats", *trims}:
+        return [["Band"], ["Pleats"]] + ([trims] if trims else [])
+    if trims and roles == {"Panel", *trims}:
+        return [["Panel"], trims]
     if "Panel" in roles and roles <= {"Support", "Panel", "Return"}:
         return [[r] for r in ("Support", "Panel", "Return") if r in roles]
     for labels in (
@@ -49,6 +54,12 @@ def assembly_steps(info, groups=None):
             stages[max(rank[a], rank[b])]["connections"].append(
                 dict(seam, pattern_a=f"{info['prefix']}_{a}", pattern_b=f"{info['prefix']}_{b}")
             )
+    # These joins involve internal lines. Surface them on the first stage
+    # containing both pieces without presenting them as already sewn edges.
+    for plan in info.get("pleat_plans", {}).values():
+        for join in plan.get("pending_joins", []):
+            stage = max(rank[join[key]["role"]] for key in ("first", "second"))
+            stages[stage].setdefault("pending_joins", []).append(join)
 
     # A disconnected item (e.g. the other sleeve in a pair) needs its own support.
     # Within a connected item, avoid islands that depend on pieces still absent.
@@ -95,13 +106,29 @@ def select_stage(info, groups, index):
         for r in stage["roles"]
     }
     info["connections"] = step["connections"]
+    if "pending_joins" in step:
+        info["pending_joins"] = step["pending_joins"]
     info["patterns"] = [p for p in info["patterns"] if p["ref"] in current]
+    filter_fold_edits(info)
     info["seams"] = [
         s for s in info["seams"] if s["pattern_a"] in current and s["pattern_b"] in current
     ]
     for key in ("edge_ids", "guide_labels", "pleat_plans", "requested_arrangements"):
         info[key] = {k: v for k, v in info[key].items() if k in current}
+    for plan in info["pleat_plans"].values():
+        if "pending_joins" in plan:
+            plan["pending_joins"] = [
+                join for join in plan["pending_joins"] if join in step.get("pending_joins", ())
+            ]
     info["unassigned_roles"] = sorted(current - info["requested_arrangements"].keys())
     info["outer_groups"] = [
         sorted(set(g) & current) for g in info["outer_groups"] if current.intersection(g)
     ]
+
+
+def filter_fold_edits(info):
+    if "fold_edit_candidates" in info:
+        current = {p["name"] for p in info["patterns"]}
+        info["fold_edit_candidates"] = [
+            edit for edit in info["fold_edit_candidates"] if edit["pattern_name"] in current
+        ]

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import base64
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 
+from .._plugin.md_bridge.detailing import validate_texture
+from .._plugin.md_bridge.inputs import validate_binding
+from .._plugin.md_bridge.policy import PolicyViolationError, SecurityPolicy
 from ..cad import (
     GarmentDSLCompileError,
     GeometryValidationError,
@@ -15,6 +19,7 @@ from ..cad import (
     validate_and_normalize_pattern,
 )
 from ..cad.garment_dsl import _resolve_builtin_fabric_path, validate_internal_shapes
+from ..cad.plaid import Repeat, encode_tile, plaid_tile, windowpane
 from ..config import ServerConfig
 from ..ipc_client import BridgeClientManager
 from ..knowledge import Knowledge
@@ -38,6 +43,80 @@ def register_authoring_tools(
     knowledge: Knowledge | None = None,
 ) -> None:
     register_spatial_tools(mcp, client, config, knowledge)
+
+    @mcp.tool(
+        name="md_create_plaid_texture",
+        description=(
+            "Preview a seamless plaid PNG offline. Default is a pine windowpane. "
+            "Supply custom warp (vertical) and optional weft (horizontal, defaults to warp) "
+            "as lists of {color:'#RRGGBB', width:pixel_count}. Each axis must total 4..2048 "
+            "pixels, divisible by four. Omit output_path for preview only or give a new absolute "
+            ".png path under an authorized export root. Does not change MD. Check the fabric "
+            "index before applying via md_set_fabric_texture. Inspect scale and seam alignment in MD."
+        ),
+    )
+    def create_plaid_texture(
+        warp: Repeat | None = None,
+        weft: Repeat | None = None,
+        output_path: str | None = None,
+    ) -> CallToolResult:
+        try:
+            tile = plaid_tile(windowpane() if warp is None else warp, weft)
+            data = encode_tile(tile)
+            path = None
+            if output_path is not None:
+                policy = SecurityPolicy.from_dict(
+                    config.read_policy(),
+                    policy_file=config.policy_file or config.state_dir / "policy.json",
+                )
+                path = policy.project_path("texture.create", output_path)
+                with path.open("xb") as handle:
+                    handle.write(data)
+            size = list(tile.size)
+            if max(size) > 512:
+                tile.thumbnail((512, 512))
+                data = encode_tile(tile)
+            return multi_image_and_text_result(
+                [base64.b64encode(data).decode("ascii")],
+                dict(size_px=size, path=str(path) if path else None, created=path is not None),
+            )
+        except (PolicyViolationError, OSError, ValueError, RuntimeError) as exc:
+            return error_result(BridgeRPCError("INVALID_PARAMETERS", str(exc)))
+
+    @mcp.tool(
+        name="md_set_fabric_texture",
+        description="Assign a local PNG base texture to an existing assigned fabric. Changes ALL pieces sharing that index. Use md_list_fabrics first. Requires an authorized absolute asset or export path, creates a checkpoint, and verifies the returned file name.",
+    )
+    def set_texture(
+        fabric_index: int,
+        path: str,
+        expected_revision: str,
+        operation_id: str | None = None,
+        instance_id: str | None = None,
+    ):
+        try:
+            policy = SecurityPolicy.from_dict(
+                config.read_policy(),
+                policy_file=config.policy_file or config.state_dir / "policy.json",
+            )
+            texture = policy.validate_read_path(path, must_exist=True)
+            validate_texture(texture)
+        except (PolicyViolationError, OSError, ValueError, RuntimeError) as exc:
+            return error_result(BridgeRPCError("INVALID_PARAMETERS", str(exc)))
+        return run_bridge_tool(
+            lambda: client.call(
+                "fabric.texture",
+                dict(
+                    fabric_index=fabric_index,
+                    path=str(texture),
+                    expected_revision=expected_revision,
+                    operation_id=ensure_operation_id(operation_id, "texture"),
+                ),
+                instance_id=instance_id,
+                is_mutating=True,
+                timeout_sec=max(90, config.default_timeout_sec),
+            )
+        )
 
     @mcp.tool(
         name="md_assign_fabric_preset",
@@ -112,7 +191,7 @@ def register_authoring_tools(
         name="md_create_checkpoint",
         description=(
             "Save a full-project (.zprj) checkpoint into the instance's private ring buffer "
-            "via ExportZPrjW(path, False). Returns checkpoint_id and current scene revision."
+            "via ExportZPrjW. The active Ctrl+S target can change to a private copy. Check save_notice and use md_save_project for a permanent copy."
         ),
     )
     def md_create_checkpoint(
@@ -231,6 +310,8 @@ def register_authoring_tools(
             if particle_distance_mm is not None and not 1 <= particle_distance_mm <= 200:
                 raise GarmentDSLCompileError("particle_distance_mm must be in [1,200].")
             validate_internal_shapes(internal_shapes)
+            if arrangement is not None:
+                validate_binding(arrangement)
             split_pts = apply_straight_edge_splits(points, edge_splits)
             ox, oy = (
                 (float(offset_2d_mm[0]), float(offset_2d_mm[1])) if offset_2d_mm else (0.0, 0.0)
@@ -394,7 +475,14 @@ def register_authoring_tools(
                 "garment.build_batch",
                 rpc_payload,
                 timeout_sec=max(
-                    config.default_timeout_sec, min(180, 10 + len(patterns) * 2 + len(seams or []))
+                    config.default_timeout_sec,
+                    min(
+                        600,
+                        10
+                        + len(patterns) * 2
+                        + 4 * len(seams or [])
+                        + sum(len(p.get("internal_shapes") or []) for p in patterns),
+                    ),
                 ),
                 instance_id=instance_id,
                 is_mutating=True,
@@ -412,7 +500,8 @@ def register_authoring_tools(
             "('quad' or 'triangle'), fabric_index, pos_2d_mm, move_2d_mm, width_shrinkage_pct "
             "or height_shrinkage_pct (50..150), edge_elastic=[{edge:0,enabled:true,ratio_pct:70,strength:10}] "
             "or [{edge:0,enabled:false}]. Use verified zero-based contour edges. No elastic or "
-            "freeze readback. Checkpoint first. See md_plan_tension for progressive release."
+            "freeze readback. Checkpoint first. Mesh changes can take minutes. Read back and "
+            "recheck crossings before simulating. See md_plan_tension for progressive release."
         ),
     )
     def md_set_pattern_properties(
@@ -422,6 +511,11 @@ def register_authoring_tools(
         instance_id: str | None = None,
     ) -> CallToolResult:
         op_id = ensure_operation_id(operation_id, "props")
+        # Changing topology on dense, sewn layers can block the host for minutes.
+        remesh = any(
+            u.get("mesh_type") is not None or u.get("particle_distance_mm") is not None
+            for u in updates
+        )
         return run_bridge_tool(
             lambda: client.call(
                 "pattern.set_properties",
@@ -430,6 +524,9 @@ def register_authoring_tools(
                     "expected_revision": expected_revision,
                     "updates": updates,
                 },
+                timeout_sec=max(config.default_timeout_sec, 600)
+                if remesh
+                else config.default_timeout_sec,
                 instance_id=instance_id,
                 is_mutating=True,
             )
@@ -470,7 +567,7 @@ def register_authoring_tools(
             "Each seam entry accepts `{pattern_a, edge_a, pattern_b, edge_b, pairing}` "
             "where pairing is 'start_to_end' (default facing edges -> dir_a=True, dir_b=False), "
             "'start_to_start' (dir_a=True, dir_b=True), or explicit `direction_a`/`direction_b` "
-            "booleans. Verifies true host GetLineLength arc-length ratios and readback seam count."
+            "booleans. For an open straight internal line also set internal_a or internal_b to its zero-based shape index, and use edge_a or edge_b as the segment within that shape. Inspect the 2D readback first. Verifies lengths and new seams. No native Turned setting."
         ),
     )
     def md_add_seamlines(
@@ -536,9 +633,20 @@ def register_authoring_tools(
                         )
                     )
 
+            internal = {k: item[k] for k in ("internal_a", "internal_b") if k in item}
+            if any(type(v) is not int or v < 0 for v in internal.values()) or (
+                internal and not create_checkpoint
+            ):
+                return error_result(
+                    BridgeRPCError(
+                        "GEOMETRY_INVALID",
+                        "Use nonnegative internal shape indices and enable the checkpoint.",
+                    )
+                )
             allow_gather = bool(item.get("allow_gather_pleat", False))
             normalized_seams.append(
                 {
+                    **internal,
                     "pattern_a": pat_a,
                     "edge_a": int(item["edge_a"]),
                     "pattern_b": pat_b,
@@ -552,15 +660,19 @@ def register_authoring_tools(
             )
 
         op_id = ensure_operation_id(operation_id, "seam")
+        internal_join = any("internal_a" in x or "internal_b" in x for x in normalized_seams)
         return run_bridge_tool(
             lambda: client.call(
-                "seamline.add",
+                "seamline.segments" if internal_join else "seamline.add",
                 {
                     "operation_id": op_id,
                     "expected_revision": expected_revision,
                     "create_checkpoint": create_checkpoint,
                     "seams": normalized_seams,
                 },
+                timeout_sec=max(
+                    config.default_timeout_sec, min(600, 10 + 5 * len(normalized_seams))
+                ),
                 instance_id=instance_id,
                 is_mutating=True,
             )

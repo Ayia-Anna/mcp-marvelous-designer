@@ -9,6 +9,7 @@ import anyio
 from mcp.types import CallToolResult
 from PIL import Image
 
+from .._plugin.md_bridge.inputs import point_name
 from ..protocol import BridgeRPCError
 from ..vision.drape import assess, compare, settling_improved
 from ..vision.visibility import VisibilityGoal, reseat_targets
@@ -181,10 +182,7 @@ def register_review_tool(mcp, client, config, simulate, knowledge=None):
                 rig = await rpc("arrangement.list", {})
                 if rig["revision"] != rev:
                     raise BridgeRPCError("STALE_TARGET", "Rig changed before re-seating.")
-                names = [
-                    p.get("ArrangementName") if isinstance(p, dict) else p
-                    for p in rig["arrangement_points"]
-                ]
+                names = [point_name(p) for p in rig["arrangement_points"]]
                 if any(names.count(t["arrangement_name"]) != 1 for t in assignments):
                     raise BridgeRPCError("INVALID_PARAMETERS", "Missing or ambiguous anchor.")
                 if first_layer_patterns is not None:

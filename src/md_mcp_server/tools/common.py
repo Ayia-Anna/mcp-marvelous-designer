@@ -7,9 +7,13 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from mcp.types import CallToolResult, ImageContent, TextContent
+from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
 
 from ..protocol import BridgeRPCError
+
+OFFLINE = ToolAnnotations(
+    read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+)
 
 
 def ensure_operation_id(operation_id: str | None, prefix: str = "op") -> str:
@@ -67,8 +71,7 @@ def multi_image_and_text_result(
 ) -> CallToolResult:
     data = {"ok": True, **metadata}
     contents: list[ImageContent | TextContent] = [
-        ImageContent(type="image", data=b64, mime_type="image/png")
-        for b64 in images_b64_png
+        ImageContent(type="image", data=b64, mime_type="image/png") for b64 in images_b64_png
     ]
     contents.append(json_text(data))
     return CallToolResult(

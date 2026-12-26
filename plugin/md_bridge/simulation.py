@@ -16,6 +16,7 @@ from .errors import (
     ERR_UNSUPPORTED_CAPABILITY,
     BridgeMethodError,
 )
+from .inputs import point_name
 from .operations import ChunkedJob, OperationRecord
 
 
@@ -134,12 +135,6 @@ class SimulationHandlersMixin:
                     "Confirm unique scene pattern names with manual, supported, attached or wrapped. Do not combine with flat simulation.",
                 )
             if avatars and not flat and len(confirmed) < len(patterns):
-
-                def point_name(item):
-                    if isinstance(item, dict):
-                        item = item.get("ArrangementName") or item.get("name") or item.get("Name")
-                    return item if isinstance(item, str) and item.strip() else None
-
                 list_points = getattr(p_api, "GetArrangementList", None)
                 points = list_points() if callable(list_points) else []
                 names = {point_name(p) for p in points} if isinstance(points, list) else set()

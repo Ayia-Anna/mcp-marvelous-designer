@@ -36,6 +36,198 @@ def test_traversal_and_generic_filter(library):
         library.search("", "", "", 3, 0, "unknown")
 
 
+@pytest.mark.parametrize(
+    "query, template",
+    [
+        ("布料选择", "pleated_skirt"),
+        ("fabric selection", "pleat_grid"),
+        ("府绸", "pleated_skirt"),
+        ("poplin", "pleat_grid"),
+        ("模拟参数", "fullness_panel"),
+        ("simulation settings", "pleated_skirt"),
+    ],
+)
+def test_material_trials_are_discoverable_across_components(library, query, template):
+    results = library.search(query, template, "", 4, 0, "technique")["results"]
+    assert results[0]["id"] == "inspection.material"
+    for key in ("component.fold", "component.trim", "combine.repeat", "style.pleated"):
+        guide = library.guides([key])["guides"][0]
+        assert "inspection.material" in guide["techniques"]
+    trial = library.techniques["inspection.material"]
+    assert {
+        "md_list_fabrics",
+        "md_assign_fabric_preset",
+        "md_simulate_drape",
+        "md_check_surface_crossings",
+    } <= set(trial.tools)
+    assert (
+        "inspection.material"
+        in library.for_draft(template, {}, ["fabric_presets"])["knowledge"]["ids"]
+    )
+
+
+def test_pleated_configurations_are_substitutable_and_independent_of_trim(library):
+    recipe = library.by_id["combine.pleated"]
+    assert library.parents[recipe.id] == {"style.pleated"}
+    assert {"combine.pleated", "combine.repeat"} <= library.parents["component.trim"]
+    for query in ("百褶裙", "刀褶裙", "pleated skirt", "根边放褶", "上段锁褶"):
+        hits = library.search(query, "", "", 6, 0, "style", "skirt")
+        assert hits["results"][0]["id"] == "style.pleated"
+    assert library.search("", "pleated_skirt", "", 6, 0, "style", "skirt")["total"] == 1
+    for key in ("style.pleated", recipe.id):
+        (guide,) = library.guides([key])["guides"]
+        assert {"component.edge_band", "component.fold", "component.trim"} <= set(
+            guide["components"]
+        )
+        assert {"volume.triplet", "volume.crease", "volume.lock", "assembly.trim"} <= set(
+            guide["techniques"]
+        )
+        plans = library.construction(key)["configurations"]
+        assert set(plans) == set(guide["configurations"]) == {"early_release", "upper_lock"}
+        for name, option in plans.items():
+            assert guide["configurations"][name]["example_call"]["arguments"] == {
+                "id": key,
+                "parameters": option["parameters"],
+            }
+            params = option["parameters"]["shell"]
+            assert (params["lock_length"] > 0) == (name == "upper_lock")
+            assert "trim_count" not in params
+            params["lock_length"] = -1
+        assert (
+            library.construction(key)["configurations"]["early_release"]["parameters"]["shell"][
+                "lock_length"
+            ]
+            == 0
+        )
+
+
+def test_configuration_validation_is_generic_and_atomic(library, tmp_path, monkeypatch):
+    monkeypatch.setenv("MD_MCP_KNOWLEDGE_DIR", str(tmp_path))
+    entry = library.by_id["combine.boxed"].model_dump()
+    entry["revision"] += 1
+    entry["configurations"] = {"narrow": {"title": "窄围边", "applies": "薄垫"}}
+
+    def load(parameters):
+        entry["configurations"]["narrow"]["parameters"] = parameters
+        (tmp_path / "updates.json").write_text(
+            json.dumps(dict(schema_version=1, combinations=[entry])), encoding="utf-8"
+        )
+        return Knowledge.load()
+
+    loaded = load({"base": {"depth": 85}})
+    (choice,) = loaded.search("窄围边", "", "", 5, 0, "combination")["results"]
+    (guide,) = loaded.guides([choice["id"]])["guides"]
+    call = guide["configurations"]["narrow"]["example_call"]
+    result = loaded.construction(choice["id"], parameters=call["arguments"]["parameters"])
+    assert result["steps"][0]["request"]["parameters"]["depth"] == 85
+    for bad in ({"unknown": {"depth": 50}}, {"base": {"unknown": 2}}, {"base": {"depth": -1}}):
+        failed = load(bad)
+        assert failed.fallback and failed.by_id == library.by_id
+
+
+async def test_mcp_pleat_assembly_and_transfer_to_free_header(library, tmp_path):
+    mcp, client = create_server(ServerConfig(state_dir=tmp_path))
+    client.call = Mock(side_effect=AssertionError("Unexpected host call"))
+
+    async def call(tool, **arguments):
+        response = await mcp.call_tool(tool, arguments)
+        assert not response.is_error, response.content
+        return response.structured_content
+
+    try:
+        search = await call("md_search_knowledge", query="pleated skirt", kind="style")
+        option = search["results"][0]
+        guides = await call("md_get_construction_guide", ids=[option["id"]])
+        for query, expected in (
+            ("原生折角写入", "volume.crease"),
+            ("缝型切换", "assembly.join"),
+            ("internal seam", "assembly.join"),
+        ):
+            lookup = await call("md_search_knowledge", query=query, kind="technique")
+            assert lookup["results"][0]["id"] == expected
+        how = await call(
+            "md_get_construction_guide",
+            ids=["volume.crease", "assembly.join", "volume.lock", "assembly.trim"],
+        )
+        crease, join, lock, trim = how["guides"]
+        assert {
+            "md_save_project",
+            "md_prepare_fold_copy",
+            "md_open_project",
+            "md_capture_views",
+        } <= set(crease["tools"])
+        assert all("md_add_seamlines" in t["tools"] for t in (join, lock, trim))
+        assert "md_prepare_seam_copy" in join["tools"]
+        assert all("Turned" in t["limit"] for t in (join, crease))
+        for name, config in guides["guides"][0]["configurations"].items():
+            example = config["example_call"]
+            body = dict(waist=800, hip=1080)
+            shell = example["arguments"]["parameters"]["shell"]
+            plan = await call(
+                example["tool"],
+                id=option["id"],
+                body=body,
+                parameters={
+                    "shell": dict(
+                        shell, pleat_count=14, pleat_type="knife_reverse", crease_spacing=2
+                    )
+                },
+            )
+            request = plan["steps"][0]["request"]
+            assert request["dry_run"] and not request["auto_arrange"]
+            assert request["body"] == body
+            assert request["parameters"]["waist_finish"] == "triplet"
+            preview = await call(
+                "md_build_pattern_template", **request, include_preview_on_dry_run=False
+            )
+            ids = preview["knowledge"]["ids"]
+            assert {"volume.crease", "volume.triplet"} <= set(ids)
+            assert ("volume.lock" in ids) == (name == "upper_lock")
+            assert "assembly.trim" not in ids
+            draft = preview["draft"]
+            assert len(draft["fold_edit_candidates"]) == 2
+            panel = draft["pleat_plans"]["Pleats"]
+            assert not panel["fold_angles_applied"] and not panel["turned_seams_verified"]
+            joins = [j for j in panel["pending_joins"] if j["kind"] == "lock"]
+            assert bool(joins) == (name == "upper_lock")
+            band_stage, panel_stage = plan["schedule"]
+            assert "pending_join_counts" not in band_stage
+            assert panel_stage.get("pending_join_counts", {}).get("lock", 0) == len(joins)
+        result = await call(
+            "md_plan_construction",
+            id="combine.repeat",
+            parameters={
+                "base": dict(
+                    grid_mode="triplet",
+                    pitch=28,
+                    repeat_count=5,
+                    length=300,
+                    lock_length=60,
+                    trim_count=1,
+                )
+            },
+        )
+        request = result["steps"][0]["request"]
+        assert request["template"] == "pleat_grid"
+        assert [s["pending_join_counts"] for s in result["schedule"]] == [{"lock": 5}, {"trim": 2}]
+        preview = await call(
+            "md_build_pattern_template", **request, include_preview_on_dry_run=False
+        )
+        assert {"volume.triplet", "volume.lock", "assembly.trim"} <= set(
+            preview["knowledge"]["ids"]
+        )
+        assert set(preview["draft"]["edge_ids"]) == {"Panel", "Trim1"}
+        joins = preview["draft"]["pleat_plans"]["Panel"]["pending_joins"]
+        assert {"lock", "trim"} <= {j["kind"] for j in joins}
+        for step in joins:
+            candidate = step["seam_candidate"]
+            assert {"pattern_a", "edge_a", "pattern_b", "edge_b"} <= candidate.keys()
+            assert {"internal_a", "internal_b"} & candidate.keys()
+        client.call.assert_not_called()
+    finally:
+        client.close_all()
+
+
 def test_curve_binding_and_custom_gather(library):
     plain = library.construction("combine.neckfall")
     custom = library.construction(

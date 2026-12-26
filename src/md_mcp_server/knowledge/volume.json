@@ -414,7 +414,7 @@
     },
     {
       "id": "volume.pleat",
-      "revision": 1,
+      "revision": 2,
       "title": "定向回折与折量预算",
       "terms": [
         "百褶",
@@ -448,7 +448,7 @@
       "steps": [
         "单向回折展开宽等于成品宽加两倍深度乘回折数，箱褶每单元有两次回折。确认折闭状态仍有活动空间。",
         "先选峰谷方向，跨接缝保持同向用旋转复制，需要折向反转才镜像。",
-        "支撑口可收褶或缝固定回折，保留下端活动。风琴褶用连续上口。"
+        "等分三段回折可分组锁根。普通抽量只控制总长，分段回缝可固定部分收量，风琴褶另按折面展开。不要在同一根边重复使用多种收量。"
       ],
       "check": "侧面检查折深、后侧撑开和闭合缝相位，复查未固化的形状。",
       "fixes": {
@@ -459,7 +459,9 @@
       "related": [
         "volume.crease",
         "volume.preform",
-        "volume.wave"
+        "volume.wave",
+        "volume.triplet",
+        "volume.lock"
       ],
       "templates": [
         "pleated_skirt",
@@ -483,8 +485,157 @@
       }
     },
     {
+      "id": "volume.triplet",
+      "revision": 3,
+      "title": "三段回折与根边分组",
+      "terms": [
+        "三段褶",
+        "三段成组",
+        "三段回折",
+        "三段自缝",
+        "回折自缝",
+        "褶根自交",
+        "回折缝型",
+        "pleat root crossing",
+        "pleat return seam",
+        "刀褶根边",
+        "triplet",
+        "three segment pleats",
+        "triple fold"
+      ],
+      "applies": "按一个外露面和两个等宽回折面重复，适合单向褶边、帘头及环状褶片。",
+      "inputs": [
+        "支撑边实际缝长",
+        "各区重复数",
+        "允许的折后吃量",
+        "材料行进方向与正反面"
+      ],
+      "steps": [
+        "等分三段时，每组展开宽为单段的三倍，压平后外露约一个单段。先用支撑长加有意保留的折后余量，除以重复数求单段宽。",
+        "沿材料标三段 A、B、C。相邻 A 与 B、B 与 C 分别反向贴合，选外露段接支撑。反折时重新确认外露段和接缝起点，勿把已缝的中段当空边。",
+        "把相邻回折自缝、外露段与支撑的接缝、带片长缝和竖向锁缝分开核对。反向配对控制端点对应，Turned 控制缝型，两者独立。读回 native_seams，不能凭缝向推断缝型。",
+        "多层根边续算后反复横穿时，保留折角、反向配对及竖向锁缝，单独对比每组 A 与 B、B 与 C 使用普通缝和 Turned 的效果。普通缝可以缓解局部挤压。检查正反两面是否仍贴合，并分别测同片、跨片交点。不要整件统一切换。",
+        "自由片用 pleat_grid，grid_mode 选 triplet。pitch 是单段宽，repeat_count 按整片计。核对 pleat_plans 中的 support_edges，再逐组接到支撑。",
+        "闭合腰口用 pleated_skirt，waist_finish 选 triplet，pleat_count 按整圈计，triplet_ease 是整圈折后的额外长度。用 knife 或 knife_reverse 控制露出段。",
+        "先比对一组的折口、回折量和缝向，再闭合环身。装配后从内外两面看褶峰相位，检查折后接合长与支撑长的差。"
+      ],
+      "check": "收后的根边每组只推进一个外露面，腰口或轨道没有漏接、重复接合及意外抽皱。",
+      "fixes": {
+        "折量不对": "先区分单段宽、单组展开宽和成品节距。按平面总长复核每个回折单元。",
+        "褶缝扭转": "核对相邻段的共端点与中段复用，翻看布面后再改缝向。",
+        "褶根自交": "先核实交点沿根边还是集中在放褶端。只在根边重复出现时，先对比相邻回折自缝的缝型，再复核支撑边的折后吃量。"
+      },
+      "limit": "只适用于指定的三段等分拓扑。成品宽还会受厚度和折口张开影响。普通分段缝不能保证原生褶缝的缝型或折角。",
+      "related": [
+        "volume.pleat",
+        "volume.crease",
+        "volume.lock",
+        "inspection.crossing",
+        "assembly.join"
+      ],
+      "templates": [
+        "pleated_skirt",
+        "pleat_grid"
+      ],
+      "default_for": [],
+      "signals": [
+        "value:triplet",
+        "param:pleat_count",
+        "param:triplet_ease"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_list_seamlines",
+        "md_prepare_seam_copy",
+        "md_check_surface_crossings",
+        "md_capture_views"
+      ],
+      "preview": {
+        "component": "pleat_grid",
+        "parameters": {
+          "grid_mode": "triplet",
+          "repeat_count": 5,
+          "pitch": 28,
+          "length": 300
+        }
+      }
+    },
+    {
+      "id": "volume.lock",
+      "revision": 3,
+      "title": "褶根固定与放褶位置",
+      "terms": [
+        "压线锁褶",
+        "锁褶",
+        "压裥",
+        "上段锁褶",
+        "放褶",
+        "早释放",
+        "腰下压褶",
+        "缝死褶",
+        "stitched down pleats",
+        "stitched pleats",
+        "pleat release",
+        "pleat lock"
+      ],
+      "applies": "用接合长度控制褶口从何处开始张开，适用于袖山、帘头及腰下褶片。",
+      "inputs": [
+        "根边位置",
+        "目标释放线",
+        "锁住区间的截面及活动余量",
+        "每组待接合的内线与端点方向"
+      ],
+      "steps": [
+        "只固定根边时 lock_length 为零，褶口从根边下方起自由展开。若需贴合一段再放量，从根边沿材料量出锁褶长度。",
+        "先检查锁住区间最宽截面。围合处要容纳身体、内层、厚度和活动余量。余量不足时提早放开或修改上段围量，不能依赖褶片完全展开的宽度。",
+        "分别读回支撑带和褶片的横向缩率，核对有效缝长。无模特时可用独立的临时支撑试形，按截面留出回折层和碰撞厚度。单独固定根边可能让锁住区间缩成直筒。保存前移除临时支撑，另在目标身体上复查。",
+        "三段回折中，跟踪折后实际重合的两条竖线。对齐根端到释放端，仅缝重合区间。跨闭合缝的末组可能落在侧边，按真实端点重查。",
+        "在整片预览的 pleat_plans 中筛选 pending_joins 的 lock 项。将 seam_candidate 与实读的形状序号、线段及端点方向逐项比对，用 md_add_seamlines 只连接上段。详见 assembly.join。",
+        "重新读取接缝，核对释放端有无尖角。撤去临时约束后短算并对照侧后轮廓。辅助线与折角读回都不能证明锁缝已成立。"
+      ],
+      "check": "锁住区间平服，释放线以下仍可分开，最大截面无横向紧绷或穿插。",
+      "fixes": {
+        "锁褶起泡": "比较配对线长度、首尾方向及区间内最宽截面。先缩短锁住区间，再试额外松量。",
+        "褶子打不开": "检查是否误把整条辅助线缝死，逐段排除跨褶连接。",
+        "续算后局部穿插": "检查根边、锁住区间和放褶端各自的交点。根边先查回折自缝与承托缝，放褶端再查错接、材料余量及锁长。释放临时支撑后从同一初排重复试算。"
+      },
+      "limit": "锁褶长度与折线簇的间距分别控制接合范围和折棱形态。模板标线需要另核实实际接合，不能靠提高折角强度代替锁缝。",
+      "related": [
+        "volume.triplet",
+        "volume.crease",
+        "volume.preform",
+        "assembly.join",
+        "inspection.crossing"
+      ],
+      "templates": [
+        "pleated_skirt",
+        "pleat_grid"
+      ],
+      "default_for": [],
+      "signals": [
+        "param:lock_length"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_list_seamlines",
+        "md_capture_views",
+        "md_check_surface_crossings",
+        "md_add_seamlines"
+      ],
+      "preview": {
+        "component": "pleat_grid",
+        "parameters": {
+          "grid_mode": "triplet",
+          "repeat_count": 4,
+          "pitch": 26,
+          "length": 280,
+          "lock_length": 60
+        }
+      }
+    },
+    {
       "id": "volume.crease",
-      "revision": 1,
+      "revision": 3,
       "title": "原生折角与端点核对",
       "terms": [
         "原生折角",
@@ -505,7 +656,13 @@
         "山折",
         "谷折",
         "mountain fold",
-        "valley fold"
+        "valley fold",
+        "原生折角写入",
+        "折角写入",
+        "折角副本",
+        "native fold",
+        "fold copy",
+        "md_prepare_fold_copy"
       ],
       "applies": "需要 MD 可编辑折线或按组褶缝",
       "inputs": [
@@ -514,20 +671,29 @@
         "折角和强度读回"
       ],
       "steps": [
-        "三段等分方案先用 pleat_grid 建未缝片。上下各 3N 段，内部 3N−1 条线。",
-        "通过 md_capture_views 的 native_folds 核对 endpoints_mm 与 at_boundary_splits。缺失表示未知，必要时在轮廓加分段点。",
-        "在 MD 用 Pleats Fold 横跨选线，核对反向选项和强度。180° 平展，0° 与 360° 方向相反。读回后再按三段成组做 Pleats Sewing。"
+        "先按材料顺序区分主折线、辅助压线、接合线与折边。平面试片 pleat_grid 默认给出上下各 3N 段、3N−1 条贯穿线。实际折线可只在峰谷出现，也可由一簇平行线共同成形。",
+        "用 md_capture_views 开启 include_2d_blueprint，按片名从 native_folds 读取 internal_index、角度、强度和端点。仅对贯穿且应接入分段的线检查 at_boundary_splits。局部锁褶线可止于片内，目标片读回缺失或截断时停止写入。",
+        "180° 为平展。小于和大于 180° 的折向相反，先按正反面试一组。0° 与 360° 是极限，可用中间角度配合强度、折线间距和网格密度调节折棱。",
+        "三段褶的 ridge_angle、valley_angle 分别设峰谷主线。crease_spacing 大于零时，每条主线两侧另有辅助线。用 ridge_lead_angle、ridge_trail_angle、valley_lead_angle、valley_trail_angle 调节来向和去向的压线。反向时两侧随折向互换。要缓和折棱可单独调整一侧，不要把整簇都设为极限。",
+        "大量接缝先在能分清短线和窄带的网格上连接，再分片细化。密集建缝会反复触发网格划分。请求超时先查场景版本、片名与缝组数，确认未执行才重试。",
+        "需要保留原生折角时，可在 MD 2025.1.107 用 md_save_project 另存未加密的工作副本。对照唯一片名 pattern_name 和该片全部内线形状数 expected_line_count。按形状从零计 index，一条多段折线只计一次。",
+        "在 edits 中按片填写 lines，每条提供 index、实读 expected_angle 与目标 angle，角度取 0 到 360 的整数。模板有 fold_edit_candidates 时可据此起草，先核实默认旧角、方向与序号，排除接合标线。",
+        "用 md_prepare_fold_copy 在授权目录指定工作副本 source_path 和未占用的新 output_path，两者都用绝对路径。先 dry_run=true 预览，核对后保持路径和 edits 不变，带 preview_id 与 dry_run=false 提交。",
+        "保留当前工作并核实场景版本，再用 md_open_project 打开新副本。重新获取版本，用 md_capture_views 对照每片的折向与角度，短算后再检查折棱。旧缩略图和初始三维形状不能证明已生效。",
+        "在未缝的等分网格上用 Pleats Fold 核对选线和反向选项，再用 Pleats Sewing 三段成组。多条平行线形成一处折棱时，按目标折向分别设角并读回，不能把每条线都算作一个折位。"
       ],
       "check": "比较保存前后逐线读回与实际折面，撤去固化后复查。",
       "fixes": {
         "折线不生效": "检查是否仍为 180°、强度、布面方向和端点。",
-        "褶缝失败": "检查端点是否只碰到轮廓中段、接收边是否已缝。"
+        "褶缝失败": "查根边分组及既有缝线。若已由三段自缝和支撑缝固定，保留已有缝，勿再叠加褶缝。"
       },
-      "limit": "当前桥能创建线并读回可用属性，不能保证写入原生折角。勿把预折网格或参考线当成压褶成功。",
+      "limit": "副本写角仅在上述版本验证，不改当前场景、折叠强度或 Turned 缝型。版本或读回不符时在 MD 核实并设角。预折网格与原生折角须分开核验。",
       "related": [
         "volume.pleat",
         "volume.preform",
-        "assembly.lapel"
+        "assembly.lapel",
+        "volume.triplet",
+        "volume.lock"
       ],
       "templates": [
         "pleat_grid",
@@ -535,11 +701,16 @@
       ],
       "signals": [
         "role:PleatsFront",
-        "param:repeat_count"
+        "param:repeat_count",
+        "param:crease_spacing",
+        "value:triplet"
       ],
       "tools": [
         "md_capture_views",
-        "md_build_pattern_template"
+        "md_build_pattern_template",
+        "md_save_project",
+        "md_prepare_fold_copy",
+        "md_open_project"
       ],
       "preview": {
         "component": "pleat_grid",
@@ -548,7 +719,7 @@
     },
     {
       "id": "volume.preform",
-      "revision": 2,
+      "revision": 3,
       "title": "曲面预折与分片闭环",
       "terms": [
         "分片",
@@ -579,7 +750,7 @@
       ],
       "steps": [
         "连续面用 pleated_arc，固定端起伏用 top_scale，沿长度展开区间用 release_fraction。",
-        "分片用 md_plan_segmented_arc 规划每片中心角、接缝和对应支撑片。seam_at_ridge 将片边移到外棱。",
+        "沿外棱拼接可设 seam_at_ridge。md_plan_segmented_arc 按支撑先后输出 place_preview，每层独立预览、提交并检查。在下一层加入前先核实真实边并缝合。",
         "比较上下裁长与实际网格压缩，宽差大时对照扇形展开。导入后重新识别弧边分段。",
         "光滑围合可用两片 plain，每片 count=1 且 relief_mm=0。按最宽截面预留净空，两片开角各略小于半圈。将实际排布弧长与目标裁长分别核对，避免局部预拉伸。"
       ],
@@ -588,13 +759,14 @@
         "后摆下坠": "比较各片侧边实际长度与支撑位置，检查梯形宽差及片边相位。",
         "接合长变化": "查看 edge_review 和宿主实测边。若整体缩放，先调整排布半径、深宽比和下缘扩量，使上下排布弧长接近各自裁长。按实际接合长重算倍率，避免套用平面边号。"
       },
-      "limit": "几何预折不写入原生折角。release_fraction 是空间比例。整圈方案不适合倾斜轴或直轨。",
+      "limit": "预折网格不写原生折角。release_fraction 控制空间起伏的展开过程，无法代替实际锁褶长度。闭环方案不适合倾斜轴或直轨。",
       "related": [
         "volume.pleat",
         "support.surface",
         "inspection.crossing",
         "volume.gather",
-        "assembly.join"
+        "assembly.join",
+        "volume.lock"
       ],
       "templates": [],
       "signals": [

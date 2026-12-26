@@ -51,6 +51,68 @@ def test_search_components_and_symptoms(index, query, expected):
     assert expected <= {item["id"] for item in found["results"]}
 
 
+@pytest.mark.parametrize(
+    "words, expected",
+    [
+        ("sailor 水手服 水手 sailor_blouse", "combine.bib"),
+        ("西装 西服 外套 suit blazer jacket", "combine.opening"),
+        ("连衣裙 dress", "combine.waist"),
+        ("炸裂 explosion blowup", "inspection.recovery"),
+    ],
+)
+async def test_search_short_forms_and_template_aliases(server, words, expected):
+    mcp, _ = server
+    for word in words.split():
+        reply = await mcp.call_tool("md_search_knowledge", {"query": word})
+        assert expected in {item["id"] for item in reply.structured_content["results"]}, word
+
+
+def test_short_terms_keep_word_boundaries_and_query_direction(index):
+    for query in ("suitcase", "jack", "resuit", "dressage", "水"):
+        assert not index.search(query, "", "", 12, 0)["results"]
+    for query, expected in (
+        ("帮我找一件西装外套", "combine.opening"),
+        ("why did the cloth blow up?", "inspection.recovery"),
+    ):
+        assert expected in {item["id"] for item in index.search(query, "", "", 6, 0)["results"]}
+
+
+@pytest.mark.parametrize(
+    "query, kind, expected",
+    [
+        ("sailor", "component", "component.shell"),
+        ("连衣裙", "combination", "combine.waist"),
+        ("水手衬衣", "combination", "combine.bib"),
+        ("circle_skirt", "style", "style.circle"),
+        ("jacket", "technique", "assembly.lapel"),
+    ],
+)
+def test_template_search_reaches_each_kind(index, query, kind, expected):
+    hits = index.search(query, "", "", 12, 0, kind)
+    assert expected in {x["id"] for x in hits["results"]}
+    assert {x["kind"] for x in hits["results"]} == {kind}
+
+
+async def test_planners_are_offline_and_have_distinct_inputs(server):
+    mcp, _ = server
+    tools = {tool.name: tool for tool in await mcp.list_tools()}
+    for name in (
+        "md_plan_tension",
+        "md_plan_layers",
+        "md_plan_construction",
+        "md_plan_segmented_arc",
+    ):
+        assert (
+            tools[name].annotations.read_only_hint and not tools[name].annotations.open_world_hint
+        )
+    arc = tools["md_plan_segmented_arc"].input_schema["$defs"]
+    assert "Station" not in arc
+    assert {"pleats", "radius_mm", "sweep_deg", "center_mm", "fall_mm"} <= set(
+        arc["ArcSector"]["required"]
+    )
+    assert "Station" in tools["md_place_surface_sheet"].input_schema["$defs"]
+
+
 def test_browse_and_filter(index):
     ids = []
     offset = 0
@@ -163,6 +225,42 @@ async def test_explicit_overlap_and_gather_strength(server):
     assert "volume.radial" not in ids
 
 
+@pytest.mark.parametrize("query", ["续算自交", "接缝自交", "self intersection", "mesh components"])
+def test_locate_crossings_on_open_and_closed_panels(index, query):
+    for template in ("pleat_grid", "pleated_skirt", "fullness_panel"):
+        hits = index.search(query, template, "", 4, 0, "technique")
+        assert hits["results"][0]["id"] == "inspection.crossing"
+    guide = index.guides(["inspection.crossing"])["guides"][0]
+    assert {"assembly.join", "assembly.trim", "volume.lock"} <= set(guide["related"])
+    assert any("component_pairs" in s for s in guide["steps"])
+
+
+@pytest.mark.parametrize(
+    ("query", "key", "tool"),
+    [
+        ("褶根自交", "volume.triplet", "md_check_surface_crossings"),
+        ("pleat return seam", "volume.triplet", "md_check_surface_crossings"),
+        ("贴带穿插", "assembly.trim", "md_set_pattern_properties"),
+        ("ribbon penetration", "assembly.trim", "md_set_pattern_properties"),
+    ],
+)
+def test_contact_fixes_transfer_across_supports(index, query, key, tool):
+    for template in ("pleat_grid", "pleated_skirt"):
+        hits = index.search(query, template, "", 4, 0, "technique")
+        assert hits["results"][0]["id"] == key
+    guide = index.guides([key])["guides"][0]
+    assert tool in guide["tools"]
+    assert "inspection.crossing" in guide["related"]
+
+
+@pytest.mark.parametrize("query", ["格纹贴图", "对格", "plaid", "windowpane check"])
+def test_plaid_routes_to_material_tools(index, query):
+    key = index.search(query, "", "", 1, 0, "technique")["results"][0]["id"]
+    assert key == "inspection.material"
+    tools = index.guides([key])["guides"][0]["tools"]
+    assert {"md_create_plaid_texture", "md_set_fabric_texture", "md_list_fabrics"} <= set(tools)
+
+
 async def test_review_and_crossing_signals_are_read_only(server, monkeypatch):
     mcp, client = server
     client.resolve_instance = Mock(return_value=SimpleNamespace(instance_id="rig"))
@@ -173,7 +271,9 @@ async def test_review_and_crossing_signals_are_read_only(server, monkeypatch):
     r = await mcp.call_tool("md_review_drape", {"auto_correct": False})
     assert "inspection.views" in r.structured_content["knowledge"]["ids"]
     monkeypatch.setattr(spatial_tools, "sample", lambda *_: [1])
-    monkeypatch.setattr(spatial_tools, "crossings", lambda *a: dict(triangle_pairs=len(a) - 1))
+    monkeypatch.setattr(
+        spatial_tools, "crossings", lambda *a, **kw: dict(triangle_pairs=len(a) - 1)
+    )
     r = await mcp.call_tool("md_check_surface_crossings", {"expected_revision": "A"})
     assert r.structured_content["knowledge"]["ids"] == ["inspection.crossing"]
     assert all(c.args[0] == "scene.get_summary" for c in client.call.call_args_list)

@@ -4,11 +4,15 @@ from math import sqrt
 
 from .draft import Piece
 from .home import rectangle
+from .triplets import triplet_panel
 
 
 def pleat_grid(d, m):
     """Native three-segment workflow. Leave the attachment edge available."""
     pitch, length = m["pitch"], m["length"]
+    if m["grid_mode"] == "triplet":
+        triplet_panel(d, m, pitch, length, m["repeat_count"])
+        return
     n = 3 * m["repeat_count"]
     if pitch * n > 15000:
         raise ValueError("Split the panel into shorter groups of repeats.")
@@ -67,8 +71,9 @@ def section(kind, pitch, depth):
 def folded_mesh(plan, length):
     """Extruded reference panel, in mm. No avatar, physics or native crease assignment."""
     profile = [(0.0, 0.0)]
+    pitch = plan.get("reference_pitch_mm", plan["pitch_mm"])
     for repeat in range(plan["count"]):
-        profile.extend((repeat * plan["pitch_mm"] + x, z) for x, z in plan["section_mm"][1:])
+        profile.extend((repeat * pitch + x, z) for x, z in plan["section_mm"][1:])
     vertices = [[round(x, 5), y, round(z, 5)] for x, z in profile for y in (0, length)]
     return dict(
         vertices_mm=vertices,
@@ -113,6 +118,18 @@ def _waist(d, panel, band, span, depth, n):
 
 
 def pleats(d, m):
+    if m["waist_finish"] == "triplet":
+        span = m["waist"] + m["waist_ease"]
+        count = m["pleat_count"]
+        pitch = (span + m["triplet_ease"]) / count
+        if m["pleat_type"] not in ("knife", "knife_reverse"):
+            raise ValueError("Triplets require knife or knife_reverse folds.")
+        if pitch < 15 or m["triplet_ease"] > 0.12 * span:
+            raise ValueError("Allow at least 15 mm per folded repeat and at most 12% triplet_ease.")
+        if pitch * 3 * count < m["hip"] + m["hip_ease"]:
+            raise ValueError("The unfolded skirt is narrower than the finished hip.")
+        triplet_panel(d, m, pitch, m["skirt_length"], count, waist=span)
+        return
     span = (m["waist"] + m["waist_ease"]) / 2
     count, depth, length = m["pleats_per_panel"], m["pleat_depth"], m["skirt_length"]
     kind = m["pleat_type"]

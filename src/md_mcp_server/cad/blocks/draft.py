@@ -14,12 +14,13 @@ class Piece:
     start: Point
     edges: dict[str, list[Point]] = field(default_factory=dict)
 
-    guides: dict[str, tuple[Point, Point]] = field(default_factory=dict)
+    guides: dict[str, tuple[Point, ...]] = field(default_factory=dict)
 
-    def guide(self, label: str, a: Point, b: Point) -> None:
-        if label in self.guides or a == b:
+    def guide(self, label: str, a: Point, b: Point, *more: Point) -> None:
+        path = (a, b, *more)
+        if label in self.guides or any(p == q for p, q in zip(path, path[1:], strict=False)):
             raise ValueError(f"Invalid guide {self.name}.{label}")
-        self.guides[label] = (a, b)
+        self.guides[label] = path
 
     def edge(self, label: str, *points: Point) -> None:
         if label in self.edges or not points:
@@ -39,8 +40,8 @@ class Piece:
         other = Piece(name, (-self.start[0], self.start[1]))
         for label in reversed(self.edges):
             other.edge(label, *[(-x, y) for x, y in self.chain(label)[-2::-1]])
-        for label, ((ax, ay), (bx, by)) in self.guides.items():
-            other.guide(label, (-ax, ay), (-bx, by))
+        for label, path in self.guides.items():
+            other.guide(label, *((-x, y) for x, y in path))
         return other
 
     def vertices(self) -> list[dict[str, Any]]:

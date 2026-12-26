@@ -1,11 +1,13 @@
 """Offline, reviewable MD tension schedule. Does not assume UI pin access."""
 
-from math import ceil, dist
-from typing import Literal
+from math import ceil, dist, isfinite
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictFloat, TypeAdapter
 
-from .spatial import Point, Wrap, draft_sheet
+from .spatial import Wrap, draft_sheet
+
+Position = tuple[StrictFloat, StrictFloat, StrictFloat]
 
 
 class Grip(BaseModel):
@@ -16,9 +18,9 @@ class Grip(BaseModel):
     edge: int = Field(strict=True, ge=0, le=1023)
     cut_mm: float = Field(strict=True, ge=8, le=1000)
     helper_name: str = Field(pattern=r"^Grip_[A-Za-z0-9_-]{1,50}$")
-    start_mm: Point
-    end_mm: Point
-    tail_offset_mm: Point
+    start_mm: Position
+    end_mm: Position
+    tail_offset_mm: Position
 
     def instructions(self):
         w = dist(self.start_mm, self.end_mm)
@@ -36,10 +38,14 @@ class Grip(BaseModel):
         spacing = min(7, w / 3, depth / 3)
         spec = Wrap(
             form="custom",
+            grip=True,
             spacing_mm=spacing,
-            stations=[dict(center=c, across=axis, width_mm=w) for c in (tail, center)],
+            stations=[
+                dict(center=tail, across=axis, width_mm=w * 0.85),
+                dict(center=center, across=axis, width_mm=w),
+            ],
         )
-        draft_sheet(spec)
+        _, report = draft_sheet(spec)
         return dict(
             placement=dict(
                 name=self.helper_name, spec=spec.model_dump(mode="json", exclude_unset=True)
@@ -51,11 +57,36 @@ class Grip(BaseModel):
                 pattern_a=self.pattern_name,
                 edge_a=self.edge,
                 pattern_b=self.helper_name,
-                edge_b=2,
+                edge_b=None,
                 pairing="start_to_end",
             ),
-            expected_helper_lengths_mm=[w, depth, w, depth],
+            expected_helper_lengths_mm=report["grip_lengths_mm"],
+            contact_edge_mm=w,
         )
+
+
+def grip_edge_review(report, lengths):
+    """Resolve the unique full-width end after host tracing, even if IDs rotated."""
+    target = report["grip_contact_mm"]
+    tail, side, _, _ = report["grip_lengths_mm"]
+    result = dict(contact_edge=None, matches_lengths=False, verify_endpoints=True)
+    if len(lengths) != 4 or not all(
+        type(x) in (int, float) and isfinite(x) and x > 0 for x in lengths
+    ):
+        return result
+
+    def fits(x, y):
+        return abs(x - y) <= max(0.5, 0.02 * min(x, y))
+
+    contacts = [i for i, w in enumerate(lengths) if fits(w, target)]
+    if len(contacts) == 1:
+        i = contacts[0]
+        if all(
+            fits(lengths[(i + j) % 4], expected)
+            for j, expected in enumerate((target, side, tail, side))
+        ):
+            result.update(contact_edge=i, matches_lengths=True)
+    return result
 
 
 class Pull(BaseModel):
@@ -78,6 +109,39 @@ class Scale(BaseModel):
     axis: Literal["width", "height"]
     original_pct: float = Field(ge=50, le=150)
     temporary_pct: float = Field(ge=50, le=150)
+
+
+# Only the MCP boundary accepts lossless numeric conversions. Stored recipes
+# stay strict, and booleans must never resolve to a numbered edge.
+_int = TypeAdapter(int)
+_float = TypeAdapter(float)
+
+
+def _number(value, adapter):
+    if isinstance(value, bool):
+        raise ValueError("Expected a number, not a boolean.")
+    return adapter.validate_python(value)
+
+
+def _tool_numbers(data):
+    if not isinstance(data, dict):
+        return data
+    fields = data.copy()
+    if "edge" in data:
+        fields["edge"] = _number(data["edge"], _int)
+    for key in ("cut_mm", "target_mm", "strength", "original_pct", "temporary_pct"):
+        if key in data:
+            fields[key] = _number(data[key], _float)
+    for key in ("start_mm", "end_mm", "tail_offset_mm"):
+        if isinstance(data.get(key), (tuple, list)) and len(data[key]) == 3:
+            fields[key] = tuple(_number(x, _float) for x in data[key])
+    return fields
+
+
+GripInput = Annotated[Grip, BeforeValidator(_tool_numbers)]
+PullInput = Annotated[Pull, BeforeValidator(_tool_numbers)]
+ScaleInput = Annotated[Scale, BeforeValidator(_tool_numbers)]
+DeltaInput = Annotated[int, BeforeValidator(lambda value: _number(value, _int)), Field(ge=1, le=25)]
 
 
 def schedule(
@@ -183,7 +247,7 @@ def schedule(
     return dict(
         grips=[g.instructions() for g in grips],
         grip_procedure=(
-            "Before load, preview and place only NEW helpers, freeze each and verify actual edge IDs, direction and seam fan before attaching. Inspect and simulate. After the phases remove only these helpers in input order, one per simulation, verifying the seam count each time."
+            "Before load, preview and place only NEW tapered helpers. Freeze each. Stop unless edge_review.matches_lengths is true. Fill edge_b with edge_review.contact_edge after checking endpoints, pairing and seam fan. Never infer the ID from the flat contour. Inspect and simulate. After the phases remove only these helpers in input order, one per simulation, verifying the seam count each time."
             if grips
             else None
         ),

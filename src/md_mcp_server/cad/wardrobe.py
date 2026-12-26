@@ -105,11 +105,20 @@ def measure_edge(draft, role, label):
 
 def _free_edge(draft, role, label, used):
     name, idx, length = measure_edge(draft, role, label)
-    if (name, idx) in used or any(
+    plan = draft["pleat_plans"].get(role, {})
+    open_return = not plan.get("waist_partner") and label in plan.get("support_edges", ())
+    if any(
+        join[side]["role"] == role and join[side].get("edge") == label
+        for join in plan.get("pending_joins", ())
+        for side in ("first", "second")
+    ):
+        raise ValueError(f"Edge reserved for an internal join: {name}.{label}.")
+    taken = any(
         s["pattern_" + side] == role and s["edge_" + side] == idx
         for s in draft["seams"]
         for side in "ab"
-    ):
+    )
+    if (name, idx) in used or (taken and not open_return):
         raise ValueError(f"Edge already sewn: {name}.{label}.")
     used.add((name, idx))
     return name, idx, length
@@ -168,11 +177,13 @@ def plan(layers, body, unit, prefix, require_body):
         drafts.append(draft)
         if item.piece_groups is not None:
             request["piece_groups"] = item.piece_groups
+        roles = set(draft["edge_ids"])
         placement = item.placement
         if placement == "auto":
             placement = (
                 "manual"
-                if draft["category"] != "apparel" and not item.arrangement_points
+                if (draft["category"] != "apparel" or "Pleats" in roles)
+                and not item.arrangement_points
                 else "anchors"
             )
         request["auto_arrange"] = placement == "anchors"
@@ -181,7 +192,6 @@ def plan(layers, body, unit, prefix, require_body):
             if item.component not in {"drape_panel", "tapered_band"}:
                 raise ValueError("Use support_path on a continuous panel or strip.")
             path = route(item.support_path, UNITS[unit], draft["dimensions_mm"]["length"])
-        roles = set(draft["edge_ids"])
         if item.role_layers.keys() - roles:
             raise ValueError(f"Unknown collision layer role. Choose from {sorted(roles)}.")
         if (item.colors.keys() | item.fabric_presets.keys()) - roles - {"*"}:

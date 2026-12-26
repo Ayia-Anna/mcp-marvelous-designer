@@ -11,6 +11,7 @@ import anyio
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 
+from .._plugin.md_bridge.inputs import binding_notice, validate_binding
 from ..config import ServerConfig
 from ..ipc_client import BridgeClientManager
 from ..protocol import BridgeRPCError
@@ -27,7 +28,7 @@ def register_simulation_tools(
         description=(
             "Bind one or more patterns onto 3D Avatar arrangement points before simulation. "
             "Each assignment entry accepts `{pattern_name, arrangement_index | arrangement_name, "
-            "position_offset: [x, y, offset], orientation}` and reads back the host binding."
+            "position_offset: [x, y, offset], orientation}`. Use integer offsets. Binding does not prove movement. Verify views and crossings. Never reset fitted layers."
         ),
     )
     def md_set_pattern_arrangement(
@@ -36,17 +37,29 @@ def register_simulation_tools(
         operation_id: str | None = None,
         instance_id: str | None = None,
     ) -> CallToolResult:
+        if not assignments:
+            return error_result(
+                BridgeRPCError("INVALID_PARAMETERS", "Provide at least one assignment.")
+            )
+        try:
+            for spec in assignments:
+                validate_binding(spec)
+        except ValueError as exc:
+            return error_result(BridgeRPCError("INVALID_PARAMETERS", str(exc)))
         op_id = ensure_operation_id(operation_id, "arr")
         return run_bridge_tool(
-            lambda: client.call(
-                "arrangement.set",
-                {
-                    "operation_id": op_id,
-                    "expected_revision": expected_revision,
-                    "assignments": assignments,
-                },
-                instance_id=instance_id,
-                is_mutating=True,
+            lambda: (
+                binding_notice()
+                | client.call(
+                    "arrangement.set",
+                    {
+                        "operation_id": op_id,
+                        "expected_revision": expected_revision,
+                        "assignments": assignments,
+                    },
+                    instance_id=instance_id,
+                    is_mutating=True,
+                )
             )
         )
 

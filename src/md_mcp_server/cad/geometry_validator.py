@@ -16,9 +16,10 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from .._plugin.md_bridge.inputs import point_tuples
+
 MIN_POINT_SPACING_MM = 0.5
 MIN_POLYGON_AREA_MM2 = 1.0
-VALID_VERTEX_TYPES = frozenset({0, 2, 3})
 
 
 class GeometryValidationError(ValueError):
@@ -178,50 +179,10 @@ def _classify_compass_side(
 
 
 def parse_raw_vertices(raw_points: list[Any], *, minimum: int = 3) -> list[PatternVertex]:
-    if not isinstance(raw_points, list) or len(raw_points) < minimum:
-        raise GeometryValidationError(f"Expected at least {minimum} vertices.")
-
-    parsed: list[PatternVertex] = []
-    for idx, item in enumerate(raw_points):
-        if isinstance(item, dict):
-            x_raw = item.get("x")
-            y_raw = item.get("y")
-            t_raw = item.get("type", 0)
-        elif isinstance(item, (list, tuple)) and len(item) >= 2:
-            x_raw = item[0]
-            y_raw = item[1]
-            t_raw = item[2] if len(item) >= 3 else 0
-        else:
-            raise GeometryValidationError(f"Invalid vertex format at index {idx}: {item!r}")
-
-        if x_raw is None or y_raw is None:
-            raise GeometryValidationError(f"Missing x/y coordinate at vertex {idx}.")
-        if isinstance(x_raw, bool) or isinstance(y_raw, bool):
-            raise GeometryValidationError(f"Invalid boolean coordinate at vertex {idx}.")
-        try:
-            x = float(x_raw)
-            y = float(y_raw)
-        except (ValueError, TypeError, OverflowError) as exc:
-            raise GeometryValidationError(f"Invalid coordinate at vertex {idx}.") from exc
-        if isinstance(t_raw, bool) or not isinstance(t_raw, int):
-            raise GeometryValidationError(f"Invalid VertexType at vertex {idx}.")
-        vtype = t_raw
-        if not (math.isfinite(x) and math.isfinite(y)):
-            raise GeometryValidationError(
-                f"Non-finite (NaN/Inf) coordinate at vertex {idx}: ({x}, {y})."
-            )
-        if vtype not in VALID_VERTEX_TYPES:
-            raise GeometryValidationError(
-                f"Invalid VertexType {vtype} at vertex {idx}; expected one of {sorted(VALID_VERTEX_TYPES)}."
-            )
-        parsed.append(PatternVertex(x=x, y=y, vertex_type=vtype))
-
-    # Deduplicate redundant closing point if identical to first point
-    if len(parsed) >= 4 and _dist((parsed[0].x, parsed[0].y), (parsed[-1].x, parsed[-1].y)) < 1e-4:
-        if parsed[0].vertex_type == parsed[-1].vertex_type:
-            parsed = parsed[:-1]
-
-    return parsed
+    try:
+        return [PatternVertex(*point) for point in point_tuples(raw_points, minimum)]
+    except ValueError as exc:
+        raise GeometryValidationError(str(exc)) from exc
 
 
 def validate_and_normalize_pattern(

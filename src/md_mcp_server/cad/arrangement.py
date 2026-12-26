@@ -4,6 +4,8 @@ import re
 import unicodedata
 from collections import Counter
 
+from .._plugin.md_bridge.inputs import point_name
+
 _ALIASES = dict(
     torso="body",
     trunk="body",
@@ -99,11 +101,6 @@ def _anchor_family(tokens):
 
 
 def plan_arrangement(draft, points, avatar_count):
-    def point_name(point):
-        if isinstance(point, dict):
-            return point.get("name") or point.get("Name") or point.get("ArrangementName")
-        return point
-
     names = Counter(
         name for name in map(point_name, points) if isinstance(name, str) and name.strip()
     )
@@ -162,9 +159,11 @@ def apply_anchor_offsets(patterns, points, offsets):
     known = {p["ref"] for p in patterns}
     if offsets.keys() - known:
         raise ValueError("Unknown piece in anchor_offsets.")
-    by_name = {
-        p["ArrangementName"]: p for p in points if isinstance(p, dict) and p.get("ArrangementName")
-    }
+    by_name = {}
+    for point in points:
+        name = point_name(point)
+        if name:
+            by_name[name] = point if name not in by_name else None
     requested = {}
     for piece in patterns:
         role = piece["ref"]

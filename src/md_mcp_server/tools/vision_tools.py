@@ -35,7 +35,9 @@ def register_vision_tools(
         description=(
             "Capture multi-modal visual feedback from Marvelous Designer as PNG ImageContent: "
             "(1) a 2D Garment CAD Blueprint labeled with pattern names, E0..En edge indices, "
-            "directional arrows, arc lengths (mm), explicit provenance and native fold metadata including endpoint proximity to boundary splits when available. Straight native folds below/at/above 180 degrees appear yellow/gray/blue; and/or "
+            "directional arrows, arc lengths (mm), provenance, native_folds with endpoint proximity "
+            "and native_seams with Turned state and internal shape references when available. "
+            "Straight native folds below/at/above 180 degrees appear yellow/gray/blue; and/or "
             "(2) a 3D multi-angle Contact Sheet (standard views: front=2, right=4, back=8, left=6). "
             "Note on side effects: on MD 2025.1, capturing 3D views temporarily switches the 3D "
             "viewport camera and restores the original viewpoint afterward. Never captures desktop screen."
@@ -202,6 +204,60 @@ def fold_readback(data: dict) -> dict:
     )
 
 
+def seam_readback(data: dict) -> dict:
+    """Show actual Turned flags independently of angles, pairing and intended joins."""
+    packet = data.get("export_pattern_json")
+    groups = packet.get("SeamLinePairGroupList") if isinstance(packet, dict) else None
+    if not isinstance(groups, list):
+        return {"available": False}
+
+    shapes = {}
+    patterns = packet.get("PatternList")
+    for piece in patterns if isinstance(patterns, list) else []:
+        if not isinstance(piece, dict):
+            continue
+        lines = piece.get("InternalLineList")
+        for i, shape in enumerate([piece, *(lines if isinstance(lines, list) else [])]):
+            key = shape.get("ID") if isinstance(shape, dict) else None
+            if isinstance(key, str) and key:
+                ref = {"pattern": piece.get("Name")}
+                if i:
+                    ref["internal_index"] = i - 1
+                shapes[key] = ref if key not in shapes else None
+
+    def target(side):
+        key = side.get("ShapeID") if isinstance(side, dict) else None
+        return shapes.get(key) if isinstance(key, str) else None
+
+    rows = []
+    missing = turned = 0
+    for index, raw in enumerate(groups):
+        group = raw if isinstance(raw, dict) else {}
+        state = group.get("bIsTurned")
+        if type(state) is not bool:
+            state = None
+            missing += 1
+        turned += int(state is True)
+        if index >= 256:
+            continue
+        pairs = group.get("PairList")
+        row = dict(index=index, name=group.get("Name"), turned=state)
+        if isinstance(pairs, list):
+            row["pair_count"] = len(pairs)
+            if len(pairs) == 1 and isinstance(pairs[0], dict):
+                row["first"] = target(pairs[0].get("First"))
+                row["second"] = target(pairs[0].get("Second"))
+        rows.append(row)
+    return dict(
+        available=True,
+        total=len(groups),
+        turned=turned,
+        missing=missing,
+        groups=rows,
+        truncated=len(groups) > len(rows),
+    )
+
+
 def _render_capture(
     raw: dict[str, Any], folder: Path, target_size: int, *, frames: dict | None = None
 ) -> CallToolResult:
@@ -231,6 +287,7 @@ def _render_capture(
         images_b64.append(bp_b64)
         meta["blueprint_2d"] = bp_meta
         meta["native_folds"] = fold_readback(data_2d)
+        meta["native_seams"] = seam_readback(data_2d)
         # Also clean up optional 2026.1+ native snapshot file if present
         nat_path_str = data_2d.get("native_snapshot_2d_path")
         if nat_path_str and provenance != "host_readback":

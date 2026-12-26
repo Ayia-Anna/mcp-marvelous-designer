@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .._plugin.md_bridge.inputs import MAX_VERTICES_PER_PATTERN, validate_binding
 from ..vision.blueprint_renderer import BlueprintEdge, BlueprintPattern
 from .geometry_validator import (
     GeometryValidationError,
@@ -28,7 +29,6 @@ from .seam_solver import (
 )
 
 MAX_PATTERNS_PER_BATCH = 64
-MAX_VERTICES_PER_PATTERN = 2048
 
 
 class GarmentDSLCompileError(ValueError):
@@ -257,6 +257,11 @@ def compile_garment_batch(
             )
 
         validate_internal_shapes(p_item.get("internal_shapes"))
+        if p_item.get("arrangement") is not None:
+            try:
+                validate_binding(p_item["arrangement"])
+            except ValueError as exc:
+                raise GarmentDSLCompileError(str(exc)) from exc
         if type(p_item.get("layer", 0)) is not int:
             raise GarmentDSLCompileError("layer must be an integer.")
         if p_item.get("mesh_type") is not None and str(p_item["mesh_type"]).strip().lower() not in (
@@ -352,6 +357,11 @@ def compile_garment_batch(
     for s_idx, s_item in enumerate(raw_seams):
         if not isinstance(s_item, dict):
             raise GarmentDSLCompileError(f"Seam entry #{s_idx} must be an object.")
+        if "internal_a" in s_item or "internal_b" in s_item:
+            raise GarmentDSLCompileError(
+                f"Seam #{s_idx}: inspect the created internal lines, then use md_add_seamlines "
+                "with their host shape and segment indices."
+            )
         ref_a = str(s_item.get("pattern_a", "")).strip()
         ref_b = str(s_item.get("pattern_b", "")).strip()
         if ref_a not in validated_by_key:

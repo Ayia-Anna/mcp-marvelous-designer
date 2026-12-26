@@ -106,7 +106,7 @@
     },
     {
       "id": "component.edge_band",
-      "revision": 1,
+      "revision": 2,
       "title": "收口带与袖克夫",
       "terms": [
         "袖口带",
@@ -135,8 +135,9 @@
         "开口余量"
       ],
       "interfaces": {
-        "长边": "接收较长布边，按前后或四分点分配余量。",
-        "短边": "闭环前核实通过尺寸，需开口时保留搭位。"
+        "长边": "抽量按分区控制，回折按外露段逐组配准。已接合的根边不能再整边抽量。",
+        "短边": "闭环前核实通过尺寸，需开口时保留搭位。",
+        "折回": "以成品带高校核翻折后的覆盖，先区分闭合缝、折边自缝和接收褶片的承重缝。"
       },
       "check": "带身不翻卷，收量均匀，末端具备通行余量。"
     },
@@ -570,13 +571,16 @@
     },
     {
       "id": "component.fold",
-      "revision": 1,
+      "revision": 3,
       "title": "开放折线与重复褶单元",
       "terms": [
         "褶单元",
         "波浪折",
         "pleat repeat",
-        "open fold"
+        "open fold",
+        "回折单元",
+        "三段褶片",
+        "pleat unit"
       ],
       "applies": "选定展开量与收后长度，按需求固定根部或保留开放折口。",
       "templates": [
@@ -588,19 +592,59 @@
         "volume.pleat",
         "volume.crease",
         "volume.wave",
-        "volume.preform"
+        "volume.preform",
+        "volume.triplet",
+        "volume.lock",
+        "inspection.material"
       ],
       "inputs": [
         "可见节距",
         "折深",
         "正反面",
-        "折线数量"
+        "折线数量",
+        "根部接合顺序",
+        "放褶位置"
       ],
       "interfaces": {
         "根边": "选定展开量与收后长度，按需求固定根部或保留开放折口。",
-        "折线": "检查山谷方向，区分辅助线、空间预成形与原生折角。"
+        "折线": "按布面检查折向。crease_spacing 为主线到两侧压线的间距，零为单线。同一折棱的多线不增加褶数。",
+        "压褶段": "按材料长度配对同一单元内的重合段，保留释放线以下的活动量。"
       },
       "check": "释放后褶距可辨，折口未被误缝。"
+    },
+    {
+      "id": "component.trim",
+      "revision": 1,
+      "title": "可选横向贴带",
+      "terms": [
+        "贴条",
+        "下摆饰带",
+        "横向饰带",
+        "贴带片",
+        "trim strip",
+        "applied stripe"
+      ],
+      "applies": "表面需要独立材料或贴缝时，按展开边线另裁。仅有色纹时可以省去。",
+      "templates": [
+        "pleat_grid",
+        "pleated_skirt"
+      ],
+      "techniques": [
+        "assembly.trim",
+        "assembly.join",
+        "inspection.material"
+      ],
+      "inputs": [
+        "展开贴合长",
+        "条数和宽度",
+        "条间净距",
+        "与成品边的距离"
+      ],
+      "interfaces": {
+        "长向接合线": "上下两道缝线与主体逐段对应。带边向内留量时，按内线配对，保留两道缝外的窄余边。",
+        "短端": "对齐侧边或搭接口，留出折边及开口。"
+      },
+      "check": "贴带连续跟随主体褶向且没有封住自由褶口。"
     },
     {
       "id": "component.case",

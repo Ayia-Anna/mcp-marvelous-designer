@@ -1,7 +1,7 @@
 """Millimetre-scale initial cloth geometry. MD world axes: Y up, Z forward."""
 
 from math import ceil, cos, dist, hypot, isfinite, pi, sin
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,6 +33,11 @@ class PleatProfile(BaseModel):
     seam_at_ridge: bool = False
 
 
+Radius = Annotated[float, Field(gt=3, le=3000)]
+Fall = Annotated[float, Field(ge=20, le=8000)]
+Sweep = Annotated[float, Field(ge=5, lt=360)]
+
+
 class Wrap(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     form: Literal["arc", "pleated_arc", "open_loop", "threaded_loop", "shoulder_wrap", "custom"]
@@ -40,24 +45,56 @@ class Wrap(BaseModel):
     center_mm: Point | None = None
     section_y_mm: float | None = None
     section_half_height_mm: float = Field(default=8, ge=1, le=300)
-    radius_mm: float | None = Field(default=None, gt=3, le=3000)
+    section_mode: Literal["auto", "all"] = "auto"
+    radius_mm: Radius | None = None
     width_mm: float | None = Field(default=None, ge=5, le=3000)
-    fall_mm: float | None = Field(default=None, ge=20, le=8000)
+    fall_mm: Fall | None = None
     clearance_mm: float = Field(default=12, ge=0, le=500)
     spacing_mm: float = Field(default=8, ge=2, le=70)
-    sweep_deg: float = Field(default=335, ge=5, lt=360)
+    sweep_deg: Sweep = 335
     azimuth_deg: float = Field(default=180, ge=-360, le=360)
     cut_length_mm: float | None = Field(default=None, gt=1, le=20000)
     stations: list[Station] | None = Field(default=None, min_length=2, max_length=256)
+    grip: bool = Field(default=False, strict=True)
+
+
+class ArcSector(Wrap):
+    """One explicit panel. Retain compatibility with fully serialized Wrap inputs."""
+
+    form: Literal["pleated_arc"]
+    pleats: PleatProfile
+    center_mm: Point
+    radius_mm: Radius
+    fall_mm: Fall
+    sweep_deg: Sweep
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema, handler):
+        # Keep the runtime validation of legacy keys. The offline planner has
+        # no custom path, target mesh or anchor to sample.
+        schema = handler(core_schema)
+        fields = schema["properties"]
+        for key in (
+            "stations",
+            "grip",
+            "section_y_mm",
+            "section_half_height_mm",
+            "section_mode",
+            "cut_length_mm",
+            "width_mm",
+        ):
+            fields.pop(key, None)
+        return schema
 
 
 def vertices(path):
     if not 0 < path.stat().st_size <= 200_000_000:
         raise ValueError("Unexpected OBJ size.")
     pts = []
-    with path.open(encoding="utf8", errors="replace") as f:
+    with path.open(encoding="utf-8-sig", errors="replace") as f:
         for line in f:
-            if line.startswith("v "):
+            line = line.lstrip()
+            if len(line) > 1 and line[0] == "v" and line[1].isspace():
                 p = tuple(map(float, line.split()[1:4]))
                 if len(p) != 3 or not all(isfinite(c) for c in p) or len(pts) >= 1_500_000:
                     raise ValueError("Invalid or excessive surface data.")
@@ -80,31 +117,81 @@ def bounds(v):
     return list(zip(low, high, strict=True))
 
 
+def _section_stats(band):
+    (a, b), _, (c, d) = bounds(band)
+    cx, cz = (a + b) / 2, (c + d) / 2
+    radius = max(hypot(x - cx, z - cz) for x, _, z in band)
+    return cx, cz, radius, b - a, d - c
+
+
+def _section_core(band):
+    """Trim smaller separated side lobes without selecting by sample density."""
+    ordered = sorted(band, key=lambda p: p[0])
+    for _ in range(2):
+        # Test each side independently. A thin slice can pass through one wrist only.
+        _, _, _, width, depth = _section_stats(ordered)
+        gap = max(0.025 * width, 0.1 * depth)
+        breaks = [
+            (abs(ordered[i][0] - ordered[i - 1][0]), i)
+            for i in range(4, len(ordered) - 7)
+            if abs(ordered[i][0] - ordered[i - 1][0]) > gap
+        ]
+        for _, i in sorted(breaks, reverse=True):
+            _, _, _, sw, sd = _section_stats(ordered[:i])
+            if not (0.4 * sd <= sw <= 0.75 * depth and sd <= 0.75 * depth):
+                continue
+            _, _, _, cw, cd = _section_stats(ordered[i:])
+            if sw < 0.75 * cw and cd >= 0.8 * depth:
+                ordered = ordered[i:]
+                break
+        ordered.reverse()
+    return ordered
+
+
 def neck(v):
-    # Candidate for *upright* avatars only. Explicit profiles bypass this heuristic.
+    # Estimate a local constriction between a broad shoulder and a rising head.
+    # Use overall height only for sampling scale, not to place a fixed collar.
     if not v:
         raise ValueError("Supply a surface or explicit profile.")
     lo, hi = bounds(v)[1]
     h = hi - lo
     if not 180 < h < 10000:
         raise ValueError("Supply an explicit profile in mm.")
-    bins = [[] for _ in range(24)]
+    bins = [[] for _ in range(200)]
     for p in v:
-        j = int(((p[1] - lo) / h - 0.813) * 220)
-        if 0 <= j < len(bins):
-            bins[j].append(p)
+        j = int((p[1] - lo) / h * len(bins))
+        if j >= len(bins) // 3:
+            bins[min(j, len(bins) - 1)].append(p)
+    sections = []
+    for band in bins:
+        if len(band) >= 8:
+            sections.append((sum(p[1] for p in band) / len(band), *_section_stats(band)))
     choices = []
-    for i, band in enumerate(bins):
-        if len(band) < 10:
+    for y, cx, cz, r, w, d in sections:
+        if not max(3, h * 0.006) < r < h * 0.11 or min(w, d) < 0.85 * r:
             continue
-        (a, b), _, (c, d) = bounds(band)
-        cx, cz = (a + b) / 2, (c + d) / 2
-        r = max(hypot(x - cx, z - cz) for x, _, z in band)
-        if 0.012 * h < r < 0.075 * h:
-            choices.append((r, (cx, lo + h * (0.813 + (i + 0.5) / 220), cz)))
+        below = above = 0.0
+        for sy, sx, sz, _, sw, sd in sections:
+            dy = (sy - y) / r
+            if abs(sx - cx) > max(1.5 * r, sw * 0.2) or abs(sz - cz) > 2 * r:
+                continue
+            if -4.5 <= dy < -0.3 and sd >= r:
+                below = max(below, sw / w)
+            elif 0.3 < dy <= 5:
+                above = max(above, min(sw / w, sd / d))
+        # Sparse meshes may contain a shoulder and a single closed neck ring.
+        if below < 1.45 or (above < 1.15 and len(sections) > 3):
+            continue
+        score = min(below, 4) + min(above, 2) + min(w, d) / max(w, d)
+        choices.append((score, r, (cx, y, cz)))
     if not choices:
         raise ValueError("No credible neck section. Supply center_mm and radius_mm.")
-    r, center = min(choices)
+    best, r, center = max(choices, key=lambda c: (c[0], -c[1]))
+    if any(
+        score > best * 0.94 and abs(c[1] - center[1]) > 3 * max(r, other_r)
+        for score, other_r, c in choices
+    ):
+        raise ValueError("Ambiguous neck sections. Supply center_mm and radius_mm.")
     return center, r
 
 
@@ -171,16 +258,36 @@ def sweep(stations, spacing):
     )
 
 
-def profile(spec, v):
+def profile(spec, v, diagnostics=None):
     if spec.section_y_mm is not None:
         if spec.center_mm is not None or spec.radius_mm is not None:
             raise ValueError("Choose either a measured section or an explicit profile.")
-        band = [p for p in v if abs(p[1] - spec.section_y_mm) <= spec.section_half_height_mm]
+        band = []
+        bottom, top = float("inf"), -float("inf")
+        for p in v:
+            y = p[1]
+            if y < bottom:
+                bottom = y
+            if y > top:
+                top = y
+            if abs(y - spec.section_y_mm) <= spec.section_half_height_mm:
+                band.append(p)
         if len(band) < 8:
             raise ValueError("Insufficient samples at section height.")
-        (a, b), _, (c, d) = bounds(band)
-        cx, cz = (a + b) / 2, (c + d) / 2
-        radius = max(hypot(x - cx, z - cz) for x, _, z in band)
+        core = band
+        if spec.section_mode == "auto":
+            # Keep armrests and other lateral supports on broad, low objects.
+            # A pre-sliced ring alone gives no information about object height.
+            (a, b), _, (c, d) = bounds(band)
+            if top - bottom <= 2 * spec.section_half_height_mm or top - bottom > max(b - a, d - c):
+                core = _section_core(band)
+        if diagnostics is not None:
+            diagnostics.update(
+                section_mode=spec.section_mode,
+                section_excluded_vertices=len(band) - len(core),
+                section_input_vertices=len(band),
+            )
+        cx, cz, radius, _, _ = _section_stats(core)
         if not 3 < radius < 3000:
             raise ValueError("Section radius out of range.")
         return (cx, spec.section_y_mm, cz), radius
@@ -194,6 +301,10 @@ def profile(spec, v):
 
 
 def draft_sheet(spec, v=()):
+    if spec.section_mode != "auto" and spec.section_y_mm is None:
+        raise ValueError("section_mode requires section_y_mm.")
+    if spec.grip and spec.form != "custom":
+        raise ValueError("Only a custom two-station helper can be a grip.")
     if (spec.form == "pleated_arc") != (spec.pleats is not None):
         raise ValueError("Supply pleats only for a pleated_arc.")
     if (
@@ -215,10 +326,23 @@ def draft_sheet(spec, v=()):
             raise ValueError("Custom paths define their own positions and widths.")
         if not spec.stations:
             raise ValueError("Supply custom stations.")
-        return sweep([(s.center, s.across, s.width_mm) for s in spec.stations], spec.spacing_mm)
+        rows, report = sweep(
+            [(s.center, s.across, s.width_mm) for s in spec.stations], spec.spacing_mm
+        )
+        if spec.grip:
+            if len(spec.stations) != 2:
+                raise ValueError("A grip requires two stations.")
+            tail, contact = spec.stations
+            width = contact.width_mm
+            side = dist(rows[0][0][3:], rows[-1][0][3:])
+            if min(abs(tail.width_mm - width), abs(side - width)) < max(1.0, 0.08 * width):
+                raise ValueError("The grip contact must be distinguishable from the other edges.")
+            report.update(grip_contact_mm=width, grip_lengths_mm=[tail.width_mm, side, width, side])
+        return rows, report
     if spec.stations:
         raise ValueError("Stations are for custom paths.")
-    center, r = profile(spec, v)
+    diagnostics = {}
+    center, r = profile(spec, v, diagnostics)
     source = (
         "provided"
         if spec.center_mm
@@ -226,10 +350,10 @@ def draft_sheet(spec, v=()):
     )
     if spec.form == "shoulder_wrap":
         rows, report = shoulder_sheet(spec, center, r, v)
-        return rows, report | dict(profile_source=source)
+        return rows, report | dict(profile_source=source, **diagnostics)
     if spec.form == "pleated_arc":
         rows, report = pleated_arc(spec, center, r)
-        return rows, report | dict(profile_source=source)
+        return rows, report | dict(profile_source=source, **diagnostics)
     x, y, z = center
     R = r + spec.clearance_mm
     w = spec.width_mm or 0.83 * r
@@ -329,7 +453,7 @@ def draft_sheet(spec, v=()):
     rows, report = sweep(path, spec.spacing_mm)
     if spec.form == "arc":
         report.update(placement_radius_mm=R, azimuth_deg=spec.azimuth_deg)
-    report.update(center_mm=center, radius_mm=r, profile_source=source)
+    report.update(center_mm=center, radius_mm=r, profile_source=source, **diagnostics)
     return rows, report
 
 

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import drape, fullness, home, lower, pleats, shaping, styles, upper
+from . import drape, fullness, home, lower, pleats, shaping, styles, triplets, upper
 from .draft import Draft
 
 
@@ -73,7 +73,9 @@ STYLE = {
     "lower_dart_length": Field(130, 30, 400, "Waist to lower tip of double-ended panel"),
     "lower_flare": Field(50, 0, 300, "Additional hem width per quarter"),
     "pleat_type": choice("knife", "knife_reverse", "box", "inverted_box", "accordion"),
-    "waist_finish": choice("gather", "tucks"),
+    "waist_finish": choice("gather", "tucks", "triplet"),
+    "pleat_count": Field(16, 3, 36, "Triplet repeats around the entire waist", "count"),
+    "triplet_ease": Field(0, 0, 450, "Total extra folded edge eased onto the waistband"),
     "sailor_inset": Field(
         0, 0, 1, "0 loose sailor collar, 1 stitched V inset and back yoke", "count"
     ),
@@ -146,7 +148,35 @@ COVER = dict(
 )
 THICK = Field(130, 10, 2000, "Box height or cushion thickness")
 SAILOR = UPPER + " " + SLEEVE + " sailor_width bib_depth cuff_height sailor_inset"
-PLEATS = "waist waist_ease hip hip_ease skirt_length pleats_per_panel pleat_depth band_height pleat_type waist_finish"
+PLEAT_ANGLES = {
+    f"{kind}{suffix}_angle": Field(
+        default, 0, 360, f"{kind.title()} {position}. Integer degrees, 180 is flat.", "deg"
+    )
+    for kind, default in (("ridge", 120), ("valley", 240))
+    for suffix, position in (
+        ("", "centre line"),
+        ("_lead", "parallel guide with crease_spacing, left for knife and right for knife_reverse"),
+        (
+            "_trail",
+            "parallel guide with crease_spacing, right for knife and left for knife_reverse",
+        ),
+    )
+}
+TRIPLET = {
+    **PLEAT_ANGLES,
+    "lock_length": Field(0, 0, 4000, "Triplet root stitching depth, zero for immediate release"),
+    "crease_spacing": Field(0, 0, 40, "Triplet crease to each parallel guide, zero for single"),
+    "hem_turnback": Field(0, 0, 240, "Triplet hem extension folded to the inside"),
+    "trim_count": Field(0, 0, 4, "Separate crosswise strips on the triplet panel", "count"),
+    "trim_width": Field(10, 5, 180, "Width of each trim strip"),
+    "trim_offset": Field(25, 1, 3000, "Lowest trim edge above the finished hem"),
+    "trim_gap": Field(10, 1, 600, "Clear gap between consecutive trims"),
+}
+STYLE.update(TRIPLET)
+PLEATS = (
+    "waist waist_ease hip hip_ease skirt_length pleats_per_panel pleat_depth band_height "
+    "pleat_type waist_finish pleat_count triplet_ease " + " ".join(TRIPLET)
+)
 CIRCLE = "waist waist_ease skirt_length sweep hem_band"
 JACKET = (
     UPPER.replace("front_neck_depth ", "")
@@ -180,11 +210,14 @@ STRIP = dict(
 
 CATALOG = {
     "pleat_grid": Template(
-        "Free rectangular panel for MD Pleats Fold and Pleats Sewing. Three equal edge segments per repeat. Internal lines meet split endpoints. No angles or seams applied.",
+        "Free rectangular panel with three equal segments per repeat. Default plain grid for native Pleats Fold and Pleats Sewing. grid_mode=triplet adds directed returns, optional root locks and trims.",
         dict(
             repeat_count=Field(6, 1, 40, "Three-segment repeats", "count"),
             pitch=Field(30, 6, 500, "Width of one straight segment before folding"),
             length=Field(300, 20, 6000, "Length of each internal line"),
+            grid_mode=choice("plain", "triplet"),
+            pleat_type=choice("knife", "knife_reverse"),
+            **TRIPLET,
         ),
         (pleats.pleat_grid,),
         "drape",
@@ -253,7 +286,7 @@ CATALOG = {
         front_neck_depth=145,
     ),
     "pleated_skirt": styled(
-        "Two panels. Knife, box or accordion folds, gathered waist or sewn returns. Finish crease angles in MD.",
+        "Two panels for gather/tucks. waist_finish=triplet uses one full-width knife panel with pleat_count repeats, a doubled band, optional lock_length and trim_count. Confirm fold angles and pending joins in MD.",
         PLEATS,
         pleats.pleats,
         skirt_length=480,
@@ -422,6 +455,38 @@ def catalog(template: str | None = None) -> dict:
     }
 
 
+def _validate_pleat_fields(template, parameters):
+    _, sep, name = template.rpartition("+")
+    if name not in ("pleated_skirt", "pleat_grid"):
+        return
+    prefix = name + "." if sep else ""
+    local = {
+        key.removeprefix(prefix): value
+        for key, value in parameters.items()
+        if key.startswith(prefix)
+    }
+    grid = name == "pleat_grid"
+    mode = "grid_mode" if grid else "waist_finish"
+    if local.get(mode) != "triplet":
+        triplet_only = TRIPLET.keys() | (
+            {"pleat_type"} if grid else {"pleat_count", "triplet_ease"}
+        )
+        incompatible = triplet_only.intersection(local)
+        if incompatible:
+            raise ValueError(f"Use {prefix}{mode}=triplet for {sorted(incompatible)}.")
+    elif {"pleats_per_panel", "pleat_depth"}.intersection(local):
+        raise ValueError(
+            "Set pleat_count for the full waist. Triplet depth follows the equal interval."
+        )
+    flanks = PLEAT_ANGLES.keys() - {"ridge_angle", "valley_angle"}
+    if not local.get("crease_spacing") and flanks.intersection(local):
+        raise ValueError("Use positive crease_spacing for lead or trail angles.")
+    if not local.get("trim_count") and {"trim_offset", "trim_gap", "trim_width"}.intersection(
+        local
+    ):
+        raise ValueError("Use a positive trim_count to add strips.")
+
+
 def generate(
     template: str,
     *,
@@ -450,6 +515,7 @@ def generate(
         raise ValueError(
             f"Unknown or misplaced fields: {sorted(unknown)}. Check md_list_pattern_templates(template='{template}')."
         )
+    _validate_pleat_fields(template, parameters)
     missing = sorted((spec.fields.keys() & BODY.keys()) - body.keys())
     if require_body and missing:
         raise ValueError(f"Missing body measurements: {missing}")
@@ -462,6 +528,8 @@ def generate(
                 raise ValueError(f"{key} must be one of {field.choices}.")
             values[key] = v
             continue
+        if field.unit == "deg" and type(v) is not int:
+            raise ValueError(f"{key} must be integer degrees.")
         if type(v) not in (int, float) or (field.unit == "count" and type(v) is not int):
             raise ValueError(f"{key} must be a number (whole integer for counts).")
         if key in supplied and field.unit == "mm":
@@ -476,6 +544,8 @@ def generate(
     for build in spec.builders:
         build(d, values)
     result = d.lower(prefix)
+    if result["pleat_plans"]:
+        triplets.bind_candidates(result)
     roles = set(d.pieces)
     placements = {} if arrangement_points is None else arrangement_points
     if not isinstance(placements, dict) or placements.keys() - roles:

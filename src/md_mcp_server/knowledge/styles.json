@@ -58,6 +58,28 @@
       "check": "转折线避开膝部受限区，外摆连续。"
     },
     {
+      "id": "style.pleated",
+      "revision": 1,
+      "title": "百褶裙",
+      "terms": [
+        "褶裥裙",
+        "刀褶裙",
+        "单向褶裙",
+        "顺褶裙",
+        "压褶裙",
+        "早释放百褶裙",
+        "锁褶裙",
+        "pleated skirt",
+        "knife pleat skirt",
+        "knife pleated skirt",
+        "stitched down pleated skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.pleated",
+      "applies": "单向褶围合腰口，按贴合需求选择从根边放褶或先锁住上段。贴带和布纹可独立变化。",
+      "check": "穿着后复查腰臀净空、整圈折向及放褶位置。"
+    },
+    {
       "id": "style.ruched",
       "revision": 1,
       "title": "抽褶裙",

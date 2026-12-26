@@ -6,7 +6,9 @@ import math
 from functools import partial
 from typing import Any
 
+from .bindings import BindingResolver, apply_binding
 from .checkpoint_ring import CheckpointRecord
+from .detailing import add_segment, line_target, verify_targets
 from .errors import (
     ERR_AMBIGUOUS_PATTERN_NAME,
     ERR_BUSY,
@@ -20,8 +22,9 @@ from .errors import (
     ERR_UNSUPPORTED_CAPABILITY,
     BridgeMethodError,
 )
+from .inputs import binding_notice, point_tuples
 from .operations import OperationRecord
-from .simulation import SimulationHandlersMixin
+from .readback import _probe_line_lengths
 
 
 def _require_nonempty_unique_name(name: str, existing_names: set[str]) -> str:
@@ -38,33 +41,10 @@ def _require_nonempty_unique_name(name: str, existing_names: set[str]) -> str:
 
 
 def _coerce_point_tuples(raw_points: Any, minimum: int = 3) -> list[tuple[float, float, int]]:
-    if not isinstance(raw_points, list) or not minimum <= len(raw_points) <= 2048:
-        raise BridgeMethodError(
-            ERR_GEOMETRY_INVALID,
-            f"Expected {minimum}..2048 vertices.",
-        )
-    tuples: list[tuple[float, float, int]] = []
-    for idx, pt in enumerate(raw_points):
-        if isinstance(pt, dict):
-            x, y, t = pt.get("x"), pt.get("y"), pt.get("type", 0)
-        elif isinstance(pt, (list, tuple)) and len(pt) >= 2:
-            x, y = pt[0], pt[1]
-            t = pt[2] if len(pt) >= 3 else 0
-        else:
-            raise BridgeMethodError(ERR_GEOMETRY_INVALID, f"Invalid vertex at index {idx}.")
-        if (
-            isinstance(x, bool)
-            or isinstance(y, bool)
-            or isinstance(t, bool)
-            or not isinstance(t, int)
-            or t not in (0, 2, 3)
-        ):
-            raise BridgeMethodError(ERR_GEOMETRY_INVALID, f"Invalid vertex type at index {idx}.")
-        fx, fy = float(x), float(y)
-        if not (math.isfinite(fx) and math.isfinite(fy)):
-            raise BridgeMethodError(ERR_GEOMETRY_INVALID, f"Non-finite coordinate at vertex {idx}.")
-        tuples.append((fx, fy, t))
-    return tuples
+    try:
+        return point_tuples(raw_points, minimum)
+    except ValueError as exc:
+        raise BridgeMethodError(ERR_GEOMETRY_INVALID, str(exc)) from exc
 
 
 def _invoke_add_seamline(
@@ -108,8 +88,8 @@ def _invoke_add_seamline(
     )
 
 
-class AuthoringHandlersMixin(SimulationHandlersMixin):
-    """Mixin providing Phase 2 write, checkpoint, arrangement, wind, and simulation methods."""
+class AuthoringHandlersMixin:
+    """Checkpointed pattern, seam, fabric, arrangement, and wind operations."""
 
     def _snapshot_counts(
         self,
@@ -129,6 +109,37 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
             "fabric_count": len(fab),
             "seamline_group_count": len(seam),
         }
+
+    def _rollback_after_failure(
+        self, backup: CheckpointRecord | None, *, started: bool = True, restore: bool = True
+    ) -> dict[str, Any]:
+        """Keep the original failure visible even when restoration/readback also fails."""
+        details = dict(
+            checkpoint_id=backup.checkpoint_id if backup else None,
+            rollback_status="not_attempted",
+            inspect_before_retry=started,
+        )
+        if started:
+            self.write_seq += 1
+        if started and restore and backup is not None:
+            try:
+                self.checkpoints.restore_checkpoint(
+                    backup.checkpoint_id,
+                    current_revision=backup.source_revision,
+                    current_counts={},
+                    save_escape_copy=False,
+                )
+                self.project_gen += 1
+                if self._snapshot_counts() != backup.snapshot_counts:
+                    raise BridgeMethodError(ERR_CHECKPOINT_FAILED, "Rollback count mismatch.")
+                details["rollback_status"] = f"restored_to_{backup.checkpoint_id}"
+            except Exception as exc:
+                details["rollback_status"] = f"rollback_failed:{exc}"
+        try:
+            details["current_revision"] = self.compute_composite_revision()
+        except Exception:
+            details["current_revision"] = None
+        return details
 
     def _guard_not_busy(self) -> None:
         if self.operations.has_active_job:
@@ -266,7 +277,6 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                 snapshot_counts=self._snapshot_counts(patterns=patterns),
             )
             try:
-                self.write_seq += 1
                 idx = self.host.call_path_api("fabric_api", "AddFabric", str(path))
                 if type(idx) is not int or not 0 <= idx < 2**31:
                     raise ValueError("Invalid fabric index.")
@@ -278,6 +288,7 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                     (p["name"], idx if p["name"] in names else p["fabric_index"]) for p in patterns
                 ]:
                     raise ValueError("Fabric assignment readback mismatch.")
+                self.write_seq += 1
                 return dict(
                     revision=self.compute_composite_revision(),
                     checkpoint_id=backup.checkpoint_id,
@@ -289,7 +300,7 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                 raise BridgeMethodError(
                     ERR_FABRIC_NOT_FOUND,
                     str(exc),
-                    data=dict(checkpoint_id=backup.checkpoint_id, inspect_before_retry=True),
+                    data=self._rollback_after_failure(backup),
                 ) from exc
 
         return self._run_idempotent_mutation("fabric.assign", params, execute)
@@ -374,76 +385,6 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                 )
             applied.append("name" if key == "new_name" else key)
         return applied
-
-    def _resolve_arrangement_point_index(self, p_api: Any, spec: dict[str, Any]) -> int:
-        arr_list = []
-        get_list = getattr(p_api, "GetArrangementList", None)
-        if callable(get_list):
-            raw = get_list()
-            if isinstance(raw, list):
-                arr_list = raw
-
-        if spec.get("arrangement_index") is not None:
-            arr_idx = int(spec["arrangement_index"])
-            valid_ids = {
-                int(item.get("index", item.get("ArrangementIndex", i)))
-                if isinstance(item, dict)
-                else i
-                for i, item in enumerate(arr_list)
-            }
-            if arr_idx < 0 or (arr_list and arr_idx not in valid_ids):
-                raise BridgeMethodError(
-                    ERR_GEOMETRY_INVALID,
-                    f"Unknown arrangement_index={arr_idx}.",
-                )
-            return arr_idx
-
-        arr_name = str(spec.get("arrangement_name", "")).strip()
-        if arr_name:
-            for idx, item in enumerate(arr_list):
-                if isinstance(item, dict):
-                    nm = str(
-                        item.get("name") or item.get("Name") or item.get("ArrangementName") or ""
-                    )
-                    if nm == arr_name:
-                        raw_idx = item.get("index", item.get("ArrangementIndex", idx))
-                        return int(raw_idx)
-                elif isinstance(item, str) and item == arr_name:
-                    return idx
-            raise BridgeMethodError(
-                ERR_GEOMETRY_INVALID,
-                f"Arrangement point '{arr_name}' was not found on the active Avatar.",
-                suggestion="Call md_list_arrangement_points to inspect valid arrangement names and indices.",
-            )
-
-        raise BridgeMethodError(
-            ERR_GEOMETRY_INVALID,
-            "Arrangement specification requires 'arrangement_index' or 'arrangement_name'.",
-        )
-
-    def _apply_arrangement_on_index(self, p_api: Any, pat_idx: int, spec: dict[str, Any]) -> int:
-        set_arr = getattr(p_api, "SetArrangement", None)
-        if not callable(set_arr):
-            raise BridgeMethodError(ERR_UNSUPPORTED_CAPABILITY, "SetArrangement is unavailable.")
-        arr_idx = self._resolve_arrangement_point_index(p_api, spec)
-        set_arr(pat_idx, arr_idx)
-
-        if spec.get("position_offset") is not None:
-            pos = spec["position_offset"]
-            set_pos = getattr(p_api, "SetArrangementPosition", None)
-            if callable(set_pos) and isinstance(pos, (list, tuple)) and len(pos) == 3:
-                set_pos(pat_idx, int(round(pos[0])), int(round(pos[1])), int(round(pos[2])))
-
-        if spec.get("orientation") is not None:
-            set_ori = getattr(p_api, "SetArrangementOrientation", None)
-            if callable(set_ori):
-                set_ori(pat_idx, int(spec["orientation"]))
-
-        return arr_idx
-
-    # ------------------------------------------------------------------
-    # Concrete Phase 2 RPC Handlers
-    # ------------------------------------------------------------------
 
     def _handle_checkpoint_list(self, _params: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -582,6 +523,7 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
         f_api: Any,
         spec: dict[str, Any],
         existing_names: set[str],
+        binding: tuple | None,
     ) -> dict[str, Any]:
         create_fn = getattr(p_api, "CreatePatternWithPoints", None)
         if not callable(create_fn):
@@ -632,11 +574,12 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                 created_internals += 1
 
         self._apply_properties(pat_idx, self._plan_properties(p_api, f_api, spec))
-        arr_idx = None
-        if isinstance(spec.get("arrangement"), dict):
-            arr_idx = self._apply_arrangement_on_index(p_api, pat_idx, spec["arrangement"])
-
-        from .handlers_scene import _probe_line_lengths
+        arrangement_info = {"arrangement_index": None}
+        if binding is not None:
+            arrangement_info = apply_binding(
+                p_api, {"name": name, "index": pat_idx}, spec["arrangement"], binding
+            )
+            arrangement_info.update(binding_notice())
 
         line_lengths = _probe_line_lengths(p_api, pat_idx)
         expected_segs = spec.get("expected_segment_count")
@@ -657,7 +600,7 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
             "line_count": len(line_lengths),
             "line_lengths_mm": line_lengths,
             "internal_shapes_created": created_internals,
-            "arrangement_index": arr_idx,
+            **arrangement_info,
         }
 
     def _handle_pattern_create(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -679,20 +622,18 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
 
         return self._run_idempotent_mutation("pattern.create", params, _exec)
 
-    def _verify_and_execute_seams(
+    def _plan_seams(
         self,
         p_api: Any,
         patterns_by_name: dict[str, dict[str, Any]],
         seams: list[dict[str, Any]],
-    ) -> list[dict[str, Any]]:
-        from .handlers_scene import _probe_line_lengths
-
+    ) -> list[tuple]:
         count_fn = getattr(p_api, "GetSeamlinePairGroupCount", None)
         if seams and not callable(count_fn):
             raise BridgeMethodError(ERR_UNSUPPORTED_CAPABILITY, "Seam group readback is required.")
-        results: list[dict[str, Any]] = []
         planned = []
         pairs = set()
+        packet = None
         for s_idx, seam in enumerate(seams):
             name_a = str(seam.get("pattern_a", "")).strip()
             name_b = str(seam.get("pattern_b", "")).strip()
@@ -718,26 +659,35 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
             dir_a = bool(seam["direction_a"])
             dir_b = bool(seam["direction_b"])
 
-            lens_a = patterns_by_name[name_a].get("line_lengths_mm") or _probe_line_lengths(
-                p_api, idx_a
-            )
-            lens_b = patterns_by_name[name_b].get("line_lengths_mm") or _probe_line_lengths(
-                p_api, idx_b
-            )
-
-            if not 0 <= edge_a < len(lens_a):
-                raise BridgeMethodError(
-                    ERR_LINE_INDEX_OUT_OF_RANGE,
-                    f"Seam #{s_idx}: edge_a={edge_a} out of range for '{name_a}' (0..{len(lens_a) - 1}).",
+            ca, cb = seam.get("internal_a"), seam.get("internal_b")
+            targets = None
+            if ca is not None or cb is not None:
+                if packet is None:
+                    packet = self._export_pattern_json_temp()
+                id_a, arc_a = line_target(packet, patterns_by_name[name_a], ca, edge_a)
+                id_b, arc_b = line_target(packet, patterns_by_name[name_b], cb, edge_b)
+                targets = (id_a, id_b)
+            else:
+                lens_a = patterns_by_name[name_a].get("line_lengths_mm") or _probe_line_lengths(
+                    p_api, idx_a
                 )
-            if not 0 <= edge_b < len(lens_b):
-                raise BridgeMethodError(
-                    ERR_LINE_INDEX_OUT_OF_RANGE,
-                    f"Seam #{s_idx}: edge_b={edge_b} out of range for '{name_b}' (0..{len(lens_b) - 1}).",
+                lens_b = patterns_by_name[name_b].get("line_lengths_mm") or _probe_line_lengths(
+                    p_api, idx_b
                 )
 
-            arc_a = lens_a[edge_a] if lens_a else None
-            arc_b = lens_b[edge_b] if lens_b else None
+                if not 0 <= edge_a < len(lens_a):
+                    raise BridgeMethodError(
+                        ERR_LINE_INDEX_OUT_OF_RANGE,
+                        f"Seam #{s_idx}: edge_a={edge_a} out of range for '{name_a}' (0..{len(lens_a) - 1}).",
+                    )
+                if not 0 <= edge_b < len(lens_b):
+                    raise BridgeMethodError(
+                        ERR_LINE_INDEX_OUT_OF_RANGE,
+                        f"Seam #{s_idx}: edge_b={edge_b} out of range for '{name_b}' (0..{len(lens_b) - 1}).",
+                    )
+
+                arc_a = lens_a[edge_a] if lens_a else None
+                arc_b = lens_b[edge_b] if lens_b else None
             if not all(
                 type(length) in (int, float) and math.isfinite(length) and length > 0
                 for length in (arc_a, arc_b)
@@ -760,7 +710,7 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                     suggestion="Check edge indices on 2D blueprint or pass allow_gather_pleat=True for intentional gathering.",
                 )
 
-            pair = frozenset(((idx_a, edge_a), (idx_b, edge_b)))
+            pair = frozenset(((idx_a, ca, edge_a), (idx_b, cb, edge_b)))
             if len(pair) < 2 or pair in pairs:
                 raise BridgeMethodError(
                     ERR_SEAMLINE_TOPOLOGY_ERROR,
@@ -768,10 +718,32 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                 )
             pairs.add(pair)
             planned.append(
-                (name_a, name_b, idx_a, idx_b, edge_a, edge_b, dir_a, dir_b, arc_a, arc_b, ratio)
+                (
+                    name_a,
+                    name_b,
+                    idx_a,
+                    idx_b,
+                    edge_a,
+                    edge_b,
+                    dir_a,
+                    dir_b,
+                    arc_a,
+                    arc_b,
+                    ratio,
+                    ca,
+                    cb,
+                    targets,
+                )
             )
 
-        # Validate the entire request before sewing the first pair.
+        return planned
+
+    def _execute_seams(self, p_api: Any, planned: list[tuple]) -> list[dict[str, Any]]:
+        if not planned:
+            return []
+        count_fn = p_api.GetSeamlinePairGroupCount
+        results: list[dict[str, Any]] = []
+        initial_count = int(count_fn())
         for s_idx, (
             name_a,
             name_b,
@@ -784,9 +756,15 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
             arc_a,
             arc_b,
             ratio,
+            ca,
+            cb,
+            targets,
         ) in enumerate(planned):
             before_cnt = int(count_fn())
-            raw_ret = _invoke_add_seamline(p_api, idx_a, edge_a, idx_b, edge_b, dir_a, dir_b)
+            if targets is None:
+                raw_ret = _invoke_add_seamline(p_api, idx_a, edge_a, idx_b, edge_b, dir_a, dir_b)
+            else:
+                raw_ret = add_segment(p_api, idx_a, ca, edge_a, idx_b, cb, edge_b, dir_a, dir_b)
             after_cnt = int(count_fn())
 
             if raw_ret is False or (
@@ -822,10 +800,15 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                     "arc_length_b_mm": arc_b,
                     "length_ratio": ratio,
                     "seam_group_name": seam_name,
+                    **(dict(internal_a=ca, internal_b=cb) if targets else {}),
                     "raw_return_type": type(raw_ret).__name__,
                 }
             )
 
+        if any(row[-1] is not None for row in planned):
+            verify_targets(
+                self._export_pattern_json_temp(), initial_count, [row[-1] for row in planned]
+            )
         if results:
             self.capabilities.mark_verified(
                 "seamline_authoring", f"Verified {len(results)} seamlines."
@@ -850,8 +833,14 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
         req_patterns = params.get("patterns") or []
         req_fabrics = params.get("fabrics") or []
         req_seams = params.get("seams") or []
+        if any("internal_a" in s or "internal_b" in s for s in req_seams):
+            raise BridgeMethodError(
+                ERR_GEOMETRY_INVALID, "Use seamline.segments after internal shape readback."
+            )
 
         # Pre-check pattern name uniqueness and read-path authorization before touching host
+        resolver = BindingResolver(p_api)
+        bindings = []
         planned_names: set[str] = set()
         for p_spec in req_patterns:
             nm = _require_nonempty_unique_name(
@@ -859,6 +848,8 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
             )
             planned_names.add(nm)
             self._plan_properties(p_api, f_api, p_spec)
+            arrangement = p_spec.get("arrangement")
+            bindings.append(resolver.prepare(arrangement) if arrangement is not None else None)
             _coerce_point_tuples(p_spec.get("points"))
             for shape in p_spec.get("internal_shapes") or []:
                 if not isinstance(shape, dict) or type(shape.get("closed", True)) is not bool:
@@ -940,16 +931,25 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
 
             # 2. Create pattern pieces
             created_patterns: list[dict[str, Any]] = []
-            for p_spec in req_patterns:
+            refinements = []
+            for p_spec, binding in zip(req_patterns, bindings, strict=True):
                 spec_copy = dict(p_spec)
+                # MD remeshes during sewing. On dense batches apply fine resolution
+                # once, after joining, inside the same rollback boundary.
+                distance = spec_copy.get("particle_distance_mm")
+                refine = len(req_seams) >= 12 and distance is not None and distance < 15
+                if refine:
+                    del spec_copy["particle_distance_mm"]
                 f_ref = spec_copy.get("fabric_ref")
                 if f_ref and f_ref in fabric_ref_to_idx:
                     spec_copy["fabric_index"] = fabric_ref_to_idx[str(f_ref)]
                 mutation_started = True
                 created = self._create_single_pattern_in_host(
-                    p_api, f_api, spec_copy, existing_names
+                    p_api, f_api, spec_copy, existing_names, binding
                 )
                 created_patterns.append(created)
+                if refine:
+                    refinements.append((created["pattern_index"], distance))
                 completed_steps.append(f"pattern:{created['name']}->{created['pattern_index']}")
 
             # 3. Build pattern name map (disallow sewing onto ambiguous existing duplicate names)
@@ -968,11 +968,18 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                         )
 
             # 4. Verify real host arc lengths & stitch seamlines
-            created_seams = self._verify_and_execute_seams(p_api, patterns_by_name, req_seams)
+            planned = self._plan_seams(p_api, patterns_by_name, req_seams)
+            mutation_started |= bool(planned)
+            created_seams = self._execute_seams(p_api, planned)
             for s_res in created_seams:
                 completed_steps.append(
                     f"seam:{s_res['pattern_a']}.E{s_res['edge_a']}<->{s_res['pattern_b']}.E{s_res['edge_b']}"
                 )
+
+            for index, distance in refinements:
+                plan = self._plan_properties(p_api, f_api, {"particle_distance_mm": distance})
+                self._apply_properties(index, plan)
+                completed_steps.append(f"refine:{index}")
 
             self.write_seq += 1
             new_rev = self.compute_composite_revision()
@@ -987,47 +994,17 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                 "revision": new_rev,
             }
         except Exception as exc:
-            rollback_status = "not_attempted"
-            if mutation_started:
-                self.write_seq += 1
-            if chk_rec is not None and auto_rollback and mutation_started:
-                try:
-                    self.checkpoints.restore_checkpoint(
-                        chk_rec.checkpoint_id,
-                        current_revision=cur_rev,
-                        current_counts={},  # no escape copy on automatic rollback
-                        save_escape_copy=False,
-                    )
-                    self.project_gen += 1
-                    if self._snapshot_counts() != counts_before:
-                        raise BridgeMethodError(ERR_CHECKPOINT_FAILED, "Rollback count mismatch.")
-                    rollback_status = f"restored_to_{chk_rec.checkpoint_id}"
-                except Exception as rb_exc:
-                    rollback_status = f"rollback_failed:{rb_exc}"
-
-            try:
-                post_rev = self.compute_composite_revision()
-            except Exception:
-                post_rev = None
+            details = self._rollback_after_failure(
+                chk_rec, started=mutation_started, restore=auto_rollback
+            )
+            details["completed_steps"] = completed_steps
             if isinstance(exc, BridgeMethodError):
-                exc.extra_data.update(
-                    {
-                        "completed_steps": completed_steps,
-                        "rollback_status": rollback_status,
-                        "checkpoint_id": chk_rec.checkpoint_id if chk_rec else None,
-                        "current_revision": post_rev,
-                    }
-                )
+                exc.extra_data.update(details)
                 raise
             raise BridgeMethodError(
                 ERR_GEOMETRY_INVALID,
                 f"Batch build failed after {len(completed_steps)} steps: {type(exc).__name__}: {exc}",
-                data={
-                    "completed_steps": completed_steps,
-                    "rollback_status": rollback_status,
-                    "checkpoint_id": chk_rec.checkpoint_id if chk_rec else None,
-                    "current_revision": post_rev,
-                },
+                data=details,
             ) from exc
 
     def _handle_seamline_add(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -1040,12 +1017,21 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
             seams = params.get("seams") or []
             if not seams:
                 raise BridgeMethodError(ERR_GEOMETRY_INVALID, "seams list must not be empty.")
+            if (
+                any("internal_a" in s or "internal_b" in s for s in seams)
+                and params.get("create_checkpoint", True) is not True
+            ):
+                raise BridgeMethodError(
+                    ERR_GEOMETRY_INVALID, "Internal sewing requires a checkpoint."
+                )
 
             for seam in seams:
                 for key in ("pattern_a", "pattern_b"):
                     nm = str(seam.get(key, "")).strip()
                     self._resolve_target_pattern(patterns, pattern_name=nm, pattern_index=None)
 
+            patterns_by_name = {p["name"]: p for p in patterns if not p["ambiguous_name"]}
+            planned = self._plan_seams(p_api, patterns_by_name, seams)
             chk_rec: CheckpointRecord | None = None
             if bool(params.get("create_checkpoint", True)):
                 chk_rec = self.checkpoints.create_checkpoint(
@@ -1054,8 +1040,16 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                     snapshot_counts=self._snapshot_counts(patterns=patterns),
                 )
 
-            patterns_by_name = {p["name"]: p for p in patterns if not p["ambiguous_name"]}
-            created = self._verify_and_execute_seams(p_api, patterns_by_name, seams)
+            try:
+                created = self._execute_seams(p_api, planned)
+            except Exception as exc:
+                details = self._rollback_after_failure(chk_rec)
+                if isinstance(exc, BridgeMethodError):
+                    exc.extra_data.update(details)
+                    raise
+                raise BridgeMethodError(
+                    ERR_SEAMLINE_TOPOLOGY_ERROR, str(exc), data=details
+                ) from exc
             self.write_seq += 1
             new_rev = self.compute_composite_revision()
             return {
@@ -1312,56 +1306,49 @@ class AuthoringHandlersMixin(SimulationHandlersMixin):
                 raise BridgeMethodError(ERR_UNSUPPORTED_CAPABILITY, "pattern_api is unavailable.")
 
             assignments = params.get("assignments") or []
-            if not assignments:
+            if not isinstance(assignments, list) or not assignments:
                 raise BridgeMethodError(ERR_GEOMETRY_INVALID, "assignments list must not be empty.")
-
             patterns = self._collect_patterns_snapshot()
-            resolved: list[tuple[dict[str, Any], dict[str, Any]]] = [
-                (
-                    self._resolve_target_pattern(
-                        patterns,
-                        pattern_name=a.get("pattern_name"),
-                        pattern_index=a.get("pattern_index"),
-                    ),
-                    a,
+            resolver = BindingResolver(p_api)
+            resolved = []
+            seen = set()
+            for spec in assignments:
+                binding = resolver.prepare(spec)
+                target = self._resolve_target_pattern(
+                    patterns,
+                    pattern_name=spec.get("pattern_name"),
+                    pattern_index=spec.get("pattern_index"),
                 )
-                for a in assignments
-            ]
+                if target["index"] in seen:
+                    raise BridgeMethodError(ERR_GEOMETRY_INVALID, "Duplicate pattern assignment.")
+                seen.add(target["index"])
+                resolved.append((target, spec, binding))
 
-            report: list[dict[str, Any]] = []
-            for target, spec in resolved:
-                arr_idx = self._apply_arrangement_on_index(p_api, target["index"], spec)
-                readback = None
-                get_arr = getattr(p_api, "GetArrangementOfPattern", None)
-                get_arr_w = getattr(p_api, "GetArrangementOfPatternW", None)
-                if callable(get_arr):
-                    try:
-                        readback = get_arr(target["index"])
-                    except Exception:
-                        readback = None
-                if readback is None and callable(get_arr_w) and not target["ambiguous_name"]:
-                    try:
-                        readback = get_arr_w(target["name"])
-                    except Exception:
-                        readback = None
-                report.append(
-                    {
-                        "pattern_index": target["index"],
-                        "pattern_name": target["name"],
-                        "arrangement_index": arr_idx,
-                        "readback_arrangement": readback,
-                    }
-                )
-
-            self.capabilities.mark_verified(
-                "arrangement_3d", "Verified SetArrangement and readback."
-            )
+            report = []
             self.write_seq += 1
-            new_rev = self.compute_composite_revision()
+            for target, spec, binding in resolved:
+                try:
+                    info = apply_binding(p_api, target, spec, binding)
+                except Exception as exc:
+                    raise BridgeMethodError(
+                        ERR_GEOMETRY_INVALID,
+                        str(exc),
+                        data=dict(
+                            assigned_patterns=report,
+                            failed_pattern_index=target["index"],
+                            inspect_before_retry=True,
+                            **binding_notice(),
+                        ),
+                    ) from exc
+                report.append(
+                    dict(pattern_index=target["index"], pattern_name=target["name"], **info)
+                )
+
             return {
                 "instance_id": self.instance_id,
                 "assigned_patterns": report,
-                "revision": new_rev,
+                **binding_notice(),
+                "revision": self.compute_composite_revision(),
             }
 
         return self._run_idempotent_mutation("arrangement.set", params, _exec)

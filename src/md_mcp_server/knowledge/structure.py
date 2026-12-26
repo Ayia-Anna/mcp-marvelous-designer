@@ -1,5 +1,6 @@
 """Typed parts and reusable assemblies. Resolve dimensions before scheduling any joins."""
 
+from collections import Counter
 from math import radians
 from typing import Annotated, ClassVar, Literal
 
@@ -61,12 +62,21 @@ class Dimension(Record):
     factor: float = Field(gt=0, le=4, default=1)
 
 
+class Configuration(Record):
+    """An alternative within one assembly, expressed in ordinary block parameters."""
+
+    title: Text
+    applies: Text
+    parameters: Values = Field(min_length=1)
+
+
 class Combination(Entry):
     kind = "combination"
     components: list[Key] = Field(min_length=1)
     techniques: list[Key] = Field(default_factory=list)
     steps: list[Text] = Field(min_length=1)
     limit: Text
+    configurations: dict[Slug, Configuration] = Field(default_factory=dict, max_length=16)
     layers: dict[Slug, Layer] = Field(default_factory=dict, max_length=8)
     # Reference existing interleaved examples, keeping only one authoritative stage order.
     layer_recipe: Key | None = None
@@ -271,6 +281,9 @@ def resolve(recipe, records, body, overrides, prefix, require_body):
         stage["block"] = step["block"]
         group = step["assembly"][stage["piece_stage"] - 1]
         stage["external_seams"] = group.get("external_seams", [])
+        # Keep the full candidate segments once, in the corresponding assembly group.
+        if pending := group.get("pending_joins"):
+            stage["pending_join_counts"] = dict(Counter(join["kind"] for join in pending))
         targets = {f"{step['block']}.{role}" for role in stage["roles"]}
         stage["manual_joins"] = [
             m
@@ -316,5 +329,10 @@ def resolve(recipe, records, body, overrides, prefix, require_body):
         manual_joins=[m for m in measurements if m["shared_support"]],
         dry_run=True,
         unit="mm",
-        execution="Follow schedule. Preview request with piece_stage and verify placement. Hold groups marked false until the next review. Resolve shared supports manually before settling. Recheck edge IDs after any import. Review four views and intersections again after release.",
+        execution=(
+            "Follow schedule. Preview with piece_stage and verify placement. "
+            "Hold groups marked false until the next review. Resolve shared supports before settling. "
+            "For pending_join_counts, verify and complete that assembly group's pending_joins before release. "
+            "Recheck edge IDs after import. Review four views and intersections again after release."
+        ),
     )

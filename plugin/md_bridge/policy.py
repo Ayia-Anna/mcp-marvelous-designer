@@ -73,12 +73,40 @@ def _is_relative_to(child: Path, parent: Path) -> bool:
         return False
 
 
+def _code_root(module: Path) -> Path:
+    """Identify checkout, wheel or standalone plugin by layout, not ancestor depth."""
+    bridge = module.resolve().parent
+    plugin = bridge.parent
+    container = plugin.parent
+    if (
+        plugin.name == "plugin"
+        and (container / "pyproject.toml").is_file()
+        and (container / "src" / "md_mcp_server" / "server.py").is_file()
+    ):
+        return container
+    if plugin.name == "_plugin" and container.name == "md_mcp_server":
+        return container
+    return plugin if (plugin / "md_mcp_plugin.py").is_file() else bridge
+
+
+def _invalid_windows_path(path: Path) -> bool:
+    if os.name != "nt":
+        return False
+    if path.drive.startswith("\\\\"):
+        return True
+    # The embedded Python in MD 2025.1 predates os.path.isreserved.
+    reserved = getattr(os.path, "isreserved", None)
+    return any(
+        ":" in part
+        or part.endswith((" ", "."))
+        or (reserved(part) if reserved else Path(part).is_reserved())
+        for part in path.parts[1:]
+    )
+
+
 def _default_forbidden_roots() -> list[Path]:
     """Protected code and OS directories that must never be writable targets."""
-    roots: list[Path] = []
-    # Protect this repository (plugin + server source & executables)
-    repo_root = Path(__file__).resolve().parents[2]
-    roots.append(repo_root)
+    roots: list[Path] = [_code_root(Path(__file__))]
 
     if os.name == "nt":
         for env_key in ("ProgramFiles", "ProgramFiles(x86)", "SystemRoot", "WINDIR"):
@@ -244,6 +272,7 @@ class SecurityPolicy:
         overwrite: bool | None = None,
         allow_private_runtime: bool = False,
         companion_suffixes: tuple[str, ...] = (),
+        create_parents: bool = True,
     ) -> Path:
         resolved = Path(candidate).expanduser().resolve(strict=False)
         for forbidden in self.forbidden_write_roots:
@@ -283,5 +312,49 @@ class SecurityPolicy:
                     f"Target file '{t_res}' already exists and overwrite is disabled."
                 )
 
-        resolved.parent.mkdir(parents=True, exist_ok=True)
+        if create_parents:
+            resolved.parent.mkdir(parents=True, exist_ok=True)
         return resolved
+
+    def project_path(self, method: str, raw: str, *, preflight: bool = False) -> Path:
+        """Validate explicit external paths both before IPC and at the host boundary."""
+        extensions = {
+            "project.save": {".zprj"},
+            "project.open": {".zprj"},
+            "export.garment": {".obj", ".fbx", ".usd"},
+            "texture.create": {".png"},
+        }
+        if not isinstance(raw, str) or not raw.isprintable() or raw.strip() != raw:
+            raise PolicyViolationError("Supply a printable absolute file path.")
+        path = Path(raw)
+        if (
+            not path.is_absolute()
+            or ".." in path.parts
+            or path.suffix.lower() not in extensions.get(method, ())
+            or _invalid_windows_path(path)
+            or path.is_symlink()
+        ):
+            raise PolicyViolationError(
+                "Expected an absolute local path with a supported extension."
+            )
+        resolved = path.resolve(strict=False)
+        if _is_relative_to(resolved, self.private_runtime_dir.resolve(strict=False)):
+            raise PolicyViolationError("Private runtime files are unavailable for project I/O.")
+        if method == "project.open":
+            self.validate_read_path(resolved, must_exist=not preflight)
+            if not preflight and (not resolved.is_file() or not resolved.stat().st_size):
+                raise PolicyViolationError("Select a nonempty project file.")
+            return resolved
+        if any(
+            _is_relative_to(resolved, root.resolve(strict=False))
+            for root in self.read_only_asset_roots
+        ):
+            raise PolicyViolationError("Cannot write to read-only assets.")
+        # A retry of an existing operation ID may replay a successful write. Only
+        # the host checks collisions, after the operation cache lookup.
+        return self.validate_write_path(
+            resolved,
+            overwrite=preflight,
+            create_parents=not preflight,
+            companion_suffixes=(".mtl",) if path.suffix.lower() == ".obj" else (),
+        )
