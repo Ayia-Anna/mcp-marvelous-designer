@@ -120,7 +120,6 @@ def register_template_tools(
         try:
             data = plan(layers, body or {}, unit, prefix, require_body)
             if knowledge:
-                panel_count = sum(layer.component == "fullness_panel" for layer in layers)
                 for step, layer in zip(data["steps"], layers, strict=True):
                     signals = [
                         key
@@ -129,7 +128,15 @@ def register_template_tools(
                     ]
                     if len(layers) > 1:
                         signals.append("layered")
-                    if panel_count > 1 and layer.component == "fullness_panel":
+                    signals.extend("attach:" + link.support_edge for link in layer.attachments)
+                    if any(link.fullness > 1 for link in layer.attachments):
+                        signals.append("gathered_edge")
+                    if layer.component == "fullness_panel" and any(
+                        other is not layer
+                        and other.component == "fullness_panel"
+                        and set(layer.overlap_zones or ()).intersection(other.overlap_zones or ())
+                        for other in layers
+                    ):
                         signals.append("overlapping_panels")
                     step.update(knowledge.for_draft(layer.component, layer.parameters, signals))
             return ok_result(data)

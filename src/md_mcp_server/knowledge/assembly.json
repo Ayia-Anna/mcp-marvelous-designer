@@ -3,7 +3,7 @@
   "techniques": [
     {
       "id": "assembly.sequence",
-      "revision": 1,
+      "revision": 2,
       "title": "按支撑关系安排分层",
       "terms": [
         "分层",
@@ -30,7 +30,8 @@
       ],
       "steps": [
         "从需要独立站稳的支撑件开始。参与闭合的嵌片和主体同组，两袖可同组平衡拉力。",
-        "独立组件用 md_plan_layers。组合先选 wear_stage，单件看 draft.assembly，再按 piece_stage 从 1 逐组试穿并复拍。",
+        "已有组合用 md_plan_construction 的 schedule。自由搭配用 md_plan_layers，联合模板先选 wear_stage，单件看 draft.assembly，再按 piece_stage 从 1 逐组试穿并复拍。",
+        "若位置偏移必须全场重排才生效，仅在未定形的空白副本里预排多个独立组。确认互不穿插后暂冻后穿的组，按支撑顺序逐组激活。已穿好的工程不能套用这一步。",
         "同一模板各阶段保持前缀、量体、参数与分组一致。连续布料按路径和释放顺序处理。"
       ],
       "check": "每加一组都检查原有内层、配重、覆盖和缝线方向，再决定是否继续。",
@@ -51,6 +52,7 @@
         "cloth_crossings"
       ],
       "tools": [
+        "md_plan_construction",
         "md_plan_layers",
         "md_build_pattern_template",
         "md_simulate_drape",
@@ -109,7 +111,7 @@
     },
     {
       "id": "assembly.sleeve",
-      "revision": 1,
+      "revision": 2,
       "title": "袖窿与袖山配合",
       "terms": [
         "袖型",
@@ -137,12 +139,15 @@
       "check": "检查肩点、前后袖山与抬臂时腋下拉纹。",
       "fixes": {
         "袖子扭了": "检查 cap_front 与 cap_back、袖下接缝及模特手臂朝向。",
-        "袖山不匹配": "复量袖窿，联调上臂松量与袖长，不强制开放宽松缝长检查。"
+        "袖山不匹配": "复量袖窿，联调上臂松量与袖长，不强制开放宽松缝长检查。",
+        "袖山穿体": "定位点对齐的是布片中心。长片中心可能落在肘或前臂，沿同侧臂轴试下一个外侧点，只重排新片，逐次复测袖山、手部和袖底。"
       },
       "limit": "平面弧长相等不保证活动量或袖山造型。",
       "related": [
         "assembly.cuff",
-        "shaping.balance"
+        "shaping.balance",
+        "support.anchor",
+        "inspection.crossing"
       ],
       "templates": [
         "sleeve",
@@ -156,7 +161,9 @@
       ],
       "tools": [
         "md_build_pattern_template",
-        "md_inspect_pattern"
+        "md_inspect_pattern",
+        "md_set_pattern_arrangement",
+        "md_check_surface_crossings"
       ],
       "preview": {
         "component": "sleeve",
@@ -165,7 +172,7 @@
     },
     {
       "id": "assembly.cuff",
-      "revision": 1,
+      "revision": 2,
       "title": "窄带收口与独立袖口",
       "terms": [
         "袖口",
@@ -174,9 +181,13 @@
         "包边带",
         "袖箍",
         "cuff",
-        "wristband"
+        "wristband",
+        "袖端",
+        "喇叭袖口",
+        "锥形袖口",
+        "flared cuff"
       ],
-      "applies": "需要独立窄带稳定开口或承托附片",
+      "applies": "在袖端稳定开口，或沿已有空边增加展开片和回口带",
       "inputs": [
         "闭合围长",
         "通过部位的最大尺寸",
@@ -185,16 +196,21 @@
       "steps": [
         "先量末端缝长及手掌能否通过，决定是否另设开口。",
         "独立带沿上口接袖端，再闭合带侧。带高计入成衣总长，若要保持总长应先扣除。",
-        "袖口需要蓬量时，增加主体侧布量并按目标围长收口。"
+        "袖口需要蓬量时，增加主体侧布量并按目标围长收口。",
+        "外接时按袖端实际 cuff 弧长建 fullness_panel。用 attachments 将 top 接到 cuff，左右片分别按角色读边号。整片绕一个开口可设 close_sides=1。"
       ],
       "check": "看末端净空、带边外翻及弯肘后的滑移。",
       "fixes": {
-        "袖口套错层": "先稳定袖筒，确认带子在正确的一端和相应布面。"
+        "袖口套错层": "先稳定袖筒，确认带子在正确的一端和相应布面。",
+        "袖底夹折": "先确认内侧缝未交叉。按附片中段选择同侧臂外点，避开手掌。减少过大的展角或长度再复查，细化网格前先解开夹层。"
       },
       "limit": "独立 sleeve 的 cuff 表示末端围长。只有带袖口组件的模板才自动另裁带片。",
       "related": [
         "volume.return",
-        "assembly.sleeve"
+        "assembly.sleeve",
+        "volume.radial",
+        "assembly.join",
+        "assembly.extension"
       ],
       "templates": [
         "sailor_blouse",
@@ -202,10 +218,13 @@
       ],
       "signals": [
         "role:CuffR",
+        "attach:cuff",
         "param:cuff_height"
       ],
       "tools": [
-        "md_build_pattern_template"
+        "md_build_pattern_template",
+        "md_plan_layers",
+        "md_add_seamlines"
       ],
       "preview": {
         "component": "sailor_blouse",
@@ -521,7 +540,7 @@
     },
     {
       "id": "assembly.mount",
-      "revision": 1,
+      "revision": 2,
       "title": "隐藏短接、垂片与遮盖层",
       "terms": [
         "领带",
@@ -553,18 +572,23 @@
         "整圈带有净空时先做内层和领座，再放带，最后盖翻领。独立环可用 suspended_band。",
         "空间不足时选 mounted_drop，按 end_width 预留等长 mount。裁长为 length 加 tab_length，重量交给领座或结构缝。",
         "按 assembly 的角色交错执行各请求的 piece_stage。先完成衣身至 CollarFront 与 CollarBack，暂缓 FallFront 与 FallBack。",
-        "加入 Drop，按 external_seams 核对实际端点后加缝再模拟。稳定后接可选的 Cover，最后回到原请求加入翻领，盖住接头并还原临时层级。"
+        "attached 仅表示接合意图，不负责摆放。按实际支撑面选点，垂片中心靠胸前，结面靠领下。若用定位点，在该阶段打开 auto_arrange 并显式指定 arrangement_points。无点时单独核实空间排布。",
+        "加入 Drop，按 external_seams 核对实际端点后加缝再模拟。稳定后接可选的 Cover，最后回到原请求加入翻领，盖住接头并还原临时层级。",
+        "示例 role_layers 仅在装配时保持垂片、结面、翻领由内到外。先解除临时冻结，再还原原有层号与层碰撞设置，续算并重复检查。"
       ],
       "check": "核对结面向外、左右领尖稳定、后颈无堆积，悬垂端不穿主体。",
       "fixes": {
         "领带顶领子": "减小连接厚度或换短接，避免 Cover 与翻领挤在同层。",
-        "小件掉落": "确认跨组件接缝已经实际建立，不将重量交给自由尖角。"
+        "小件掉落": "确认跨组件接缝已经实际建立，不将重量交给自由尖角。",
+        "接头穿插": "先核对接合边有无扭转，再局部细化小片、领座和翻领。重网格后复查结面、背领和接头横穿，不能只看正面。"
       },
       "limit": "短接和凸起结面是固定结构。示例规划不会自动加跨组件缝，也不产生真结。",
       "related": [
         "assembly.stand",
         "support.thread",
-        "assembly.join"
+        "assembly.join",
+        "support.release",
+        "inspection.crossing"
       ],
       "templates": [
         "mounted_drop",
@@ -583,7 +607,14 @@
         "md_add_seamlines",
         "md_check_surface_crossings"
       ],
-      "stage_layers": [1, 1, 1, 2, 2, 1],
+      "stage_layers": [
+        1,
+        1,
+        1,
+        2,
+        2,
+        1
+      ],
       "layers": [
         {
           "component": "top",
@@ -591,7 +622,11 @@
             "mount_width": 32,
             "fall_depth": 48
           },
-          "placement": "auto"
+          "placement": "auto",
+          "role_layers": {
+            "FallFront": 2,
+            "FallBack": 2
+          }
         },
         {
           "component": "mounted_drop",
@@ -610,12 +645,144 @@
               "edge": "attachment",
               "pairing": "start_to_start"
             }
-          ]
+          ],
+          "role_layers": {
+            "Drop": 0,
+            "Cover": 1
+          }
         }
       ],
       "default_for": [
         "mounted_drop",
         "suspended_band"
+      ]
+    },
+    {
+      "id": "assembly.extension",
+      "revision": 1,
+      "title": "环形接长与独立收口",
+      "terms": [
+        "接长",
+        "附片",
+        "外接袖口",
+        "环形接片",
+        "喇叭袖",
+        "灯笼袖",
+        "筒形",
+        "闭合侧缝",
+        "裤脚接片",
+        "环形饰边",
+        "bell sleeve",
+        "bishop sleeve",
+        "circular trim",
+        "hem extension"
+      ],
+      "applies": "给袖端、裤脚或其他闭合开口外接一片环形布，可选收口带",
+      "inputs": [
+        "每个自由口的实际围长",
+        "通过净围",
+        "成品落长",
+        "附片展量和接缝位置"
+      ],
+      "steps": [
+        "先让承重件稳定。每个独立开口单独量长，用同一倍率设置 attachments.fullness 与附片 fullness。镜像后按名称找边。",
+        "单片成环时在等长侧边上用 close_sides=1。平顺接合用 fullness=1，再用 spread_deg 调下缘。放开自由端时去掉 return_length，重算阶段。",
+        "两侧先装 Panel，逐一核对 external_seams 并补缝，平衡试算。要收口再加 Return，真实收口量取决于展开下缘与带长之比。"
+      ],
+      "check": "核实侧缝沿同一材料方向、左右互不相连，收口处无卷入，续算后自由边不夹折。",
+      "fixes": {
+        "腕带夹布": "给带片留出轴向空间，从总长中扣除带高和接缝落差。先稳定自由端，再把带片排在端口外侧。",
+        "开口扭转": "检查两端对应、闭合侧缝和臂轴方向。不要把不同开口的附片互相缝合。"
+      },
+      "limit": "环形接片需独立排布。示例面向双侧承托，换支撑时重查角色与边号。高度和前后位置不能仅从接合长度推断。",
+      "related": [
+        "assembly.cuff",
+        "volume.radial",
+        "volume.gather",
+        "volume.return",
+        "inspection.crossing"
+      ],
+      "templates": [
+        "fullness_panel",
+        "top",
+        "sleeve",
+        "trousers"
+      ],
+      "default_for": [],
+      "signals": [
+        "param:close_sides"
+      ],
+      "tools": [
+        "md_plan_layers",
+        "md_build_pattern_template",
+        "md_add_seamlines",
+        "md_check_surface_crossings"
+      ],
+      "layers": [
+        {
+          "component": "top",
+          "parameters": {
+            "sleeve_length": 330,
+            "cuff": 260
+          }
+        },
+        {
+          "component": "fullness_panel",
+          "placement": "attached",
+          "parameters": {
+            "support_length": 260,
+            "fullness": 1.3,
+            "length": 152,
+            "spread_deg": 20,
+            "close_sides": 1,
+            "return_length": 212,
+            "return_height": 34
+          },
+          "attachments": [
+            {
+              "support_index": 1,
+              "support_role": "SleeveR",
+              "support_edge": "cuff",
+              "role": "Panel",
+              "edge": "top",
+              "pairing": "start_to_end",
+              "fullness": 1.3
+            }
+          ]
+        },
+        {
+          "component": "fullness_panel",
+          "placement": "attached",
+          "parameters": {
+            "support_length": 260,
+            "fullness": 1.3,
+            "length": 152,
+            "spread_deg": 20,
+            "close_sides": 1,
+            "return_length": 212,
+            "return_height": 34
+          },
+          "attachments": [
+            {
+              "support_index": 1,
+              "support_role": "SleeveL",
+              "support_edge": "cuff",
+              "role": "Panel",
+              "edge": "top",
+              "pairing": "start_to_end",
+              "fullness": 1.3
+            }
+          ]
+        }
+      ],
+      "stage_layers": [
+        1,
+        1,
+        1,
+        2,
+        3,
+        2,
+        3
       ]
     }
   ]

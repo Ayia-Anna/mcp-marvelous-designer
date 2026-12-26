@@ -127,6 +127,19 @@ def test_radial_and_gather_budgets(angle):
     assert all(s["allow_gather_pleat"] for s in compile_garment_batch(d).preflight_report["seams"])
 
 
+def test_closed_panel_can_be_assembled_in_stages():
+    d = generate(
+        "fullness_panel",
+        parameters=dict(close_sides=1, spread_deg=60, fullness=1.4, top_band=28, return_length=320),
+    )
+    self_seams = {s["pattern_a"] for s in d["seams"] if s["pattern_a"] == s["pattern_b"]}
+    assert self_seams == {"Panel", "Support", "Return"}
+    assert len(compile_garment_batch(d).preflight_report["seams"]) == 5
+    assert [len(s["connections"]) for s in assembly_steps(d)] == [0, 1, 1]
+    with pytest.raises(ValueError, match="equal side lengths"):
+        generate("fullness_panel", parameters=dict(close_sides=1, extra_drop=10))
+
+
 def test_external_gather_only_on_explicit_ratio():
     a = Layer(component="drape_panel", parameters=dict(length=420))
     link = dict(

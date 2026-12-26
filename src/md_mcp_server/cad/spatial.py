@@ -352,8 +352,10 @@ def pleated_arc(spec, center, radius):
     span = spec.sweep_deg * pi / 180
     pitch = span / p.count
     fall = spec.fall_mm
-    if pitch > pi / 2 or pitch * r * min(1, p.depth_ratio) < 6:
-        raise ValueError("Use a pitch of at least 6 mm and at most 90 degrees.")
+    if pitch * r * min(1, p.depth_ratio) < 6:
+        raise ValueError("Use an arc pitch of at least 6 mm.")
+    if p.kind != "plain" and pitch > pi / 2:
+        raise ValueError("Use at most 90 degrees per fold repeat.")
     if p.kind == "plain":
         section = [(0, 0), (1, 0)]
     elif p.kind == "accordion":
@@ -392,6 +394,9 @@ def pleated_arc(spec, center, radius):
         for segment, ((u, v), (uu, vv)) in enumerate(zip(section, section[1:], strict=False)):
             run = abs(uu - u) * pitch * ((r + p.flare_mm) * max(1, p.depth_ratio) + p.relief_mm)
             n = max(1, ceil(hypot(run, (vv - v) * p.relief_mm) / spec.spacing_mm))
+            if p.kind == "plain":
+                # A plain arc is a continuous rail, not a single fold repeat.
+                n = max(n, ceil(spec.sweep_deg / 12))
             total = len(rows) + n + (not rows)
             if total * (steps + 1) > 60000 or total > 4096:
                 raise ValueError("Increase spacing for this sheet.")
@@ -553,10 +558,30 @@ def shoulder_sheet(spec, center, r, points):
     )
 
 
+def arc_trace_edges(profile):
+    """Candidate boundary order after tracing. Never assume MD kept all four edges."""
+    if profile.kind == "plain" and profile.cut == "sector":
+        return dict(top=0, start=1, bottom=2, end=3)
+    return dict(start=0, bottom=1, end=2, top=3)
+
+
+def trace_grid(spec, rows, report):
+    if spec.form != "pleated_arc":
+        return rows
+    edges = report["trace_edges"] = arc_trace_edges(spec.pleats)
+    if edges["top"] == 0:
+        # Trace the inner curve first. Starting at a radial side can leave a
+        # one-cell fragment on the inner arc. Preserve XYZ, UV and winding.
+        if len(rows) > 512:
+            raise ValueError("Increase spacing to keep the traced sector within 512 columns.")
+        return [list(col) for col in zip(*reversed(rows), strict=True)]
+    return rows
+
+
 def segmented_arc(panel: Wrap, count: int, support: Wrap | None = None, prefix="Arc"):
     """Repeat one explicit open section every 360/count degrees without mirroring."""
-    if type(count) is not int or not 4 <= count <= 48:
-        raise ValueError("Use 4..48 sectors.")
+    if type(count) is not int or not 2 <= count <= 48:
+        raise ValueError("Use 2..48 sectors.")
     if (
         not prefix.strip()
         or prefix != prefix.strip()
@@ -587,7 +612,9 @@ def segmented_arc(panel: Wrap, count: int, support: Wrap | None = None, prefix="
             raise ValueError("Align support and panels to the same XZ centre and starting azimuth.")
         # A subsequent placement preview evaluates each rotated mesh.
         # Avoid materialising up to 96 full grids in a planning request.
-        draft_sheet(template)
+        rows, report = draft_sheet(template)
+        trace_grid(template, rows, report)
+        edges = report["trace_edges"]
         names = []
         for i in range(count):
             name = f"{prefix}_{role}_{i + 1}"
@@ -598,9 +625,9 @@ def segmented_arc(panel: Wrap, count: int, support: Wrap | None = None, prefix="
         seams = [
             dict(
                 pattern_a=name,
-                edge_a=2,
+                edge_a=edges["end"],
                 pattern_b=names[(i + 1) % count],
-                edge_b=0,
+                edge_b=edges["start"],
                 pairing="start_to_end",
             )
             for i, name in enumerate(names)
@@ -609,15 +636,15 @@ def segmented_arc(panel: Wrap, count: int, support: Wrap | None = None, prefix="
             seams.extend(
                 dict(
                     pattern_a=a,
-                    edge_a=1,
+                    edge_a=stages[0]["trace_edges"]["bottom"],
                     pattern_b=b,
-                    edge_b=3,
+                    edge_b=edges["top"],
                     pairing="start_to_end",
                     allow_gather_pleat=True,
                 )
                 for a, b in zip(arc_names, names, strict=True)
             )
-        stages.append(dict(names=names, seam_candidates=seams))
+        stages.append(dict(names=names, seam_candidates=seams, trace_edges=edges))
         arc_names = names
     return dict(
         placements=placements,

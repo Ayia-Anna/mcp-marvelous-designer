@@ -41,7 +41,9 @@ def create_server(
     discovery = (
         "Before planning, split the request into supports, components and operations. "
         "Use md_search_knowledge for relevant components or symptoms, then md_get_construction_guide "
-        "with relevant ids (also supplied in knowledge.ids). Apply compatible steps and checks, "
+        "with relevant ids (also supplied in knowledge.ids). Follow used_by to combinations, "
+        "or search kind=style. Use md_plan_construction on a combination or style ID. "
+        "Follow its schedule and verify manual joins. Apply compatible steps and checks, "
         "adapt examples to measurements, and search again on failed checks. "
         if knowledge_enabled
         else ""

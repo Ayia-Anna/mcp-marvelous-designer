@@ -3,7 +3,7 @@
   "techniques": [
     {
       "id": "support.anchor",
-      "revision": 1,
+      "revision": 2,
       "title": "量体与排布点分离",
       "terms": [
         "定位点",
@@ -26,7 +26,8 @@
       "steps": [
         "先查场景与点名，单模特用 auto_arrange 预览 assignments 与 unresolved。按版片观察方向核对左右。",
         "同名、共点、方向不明时逐角色核实名称和层间距离。没有点改用表面或人工排布。",
-        "原生偏移按当前绑定核对，更新后实际复拍。"
+        "原生偏移按当前绑定核对，更新后实际复拍。",
+        "若新片穿体，可从 alternative_points 找同侧同类的其他点位。沿支撑轴按片中心选点，核对点位实际方向。只调整新片，复拍并重新检查横穿。编号大小不代表距离。"
       ],
       "check": "正侧背检查后片是否在体外，窄片没有错绑或重叠。",
       "fixes": {
@@ -41,7 +42,8 @@
       "templates": [],
       "signals": [
         "unresolved",
-        "shared_points"
+        "shared_points",
+        "alternative_points"
       ],
       "tools": [
         "md_list_arrangement_points",

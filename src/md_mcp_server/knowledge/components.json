@@ -1,0 +1,724 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "component.shell",
+      "revision": 1,
+      "title": "肩撑衣身",
+      "terms": [
+        "衣身",
+        "bodice",
+        "torso"
+      ],
+      "applies": "先闭合肩与侧缝，保留颈线、袖窿与下口给后续部件。",
+      "templates": [
+        "bodice",
+        "top",
+        "sailor_blouse",
+        "jacket",
+        "dress"
+      ],
+      "techniques": [
+        "shaping.balance",
+        "assembly.sequence",
+        "support.anchor",
+        "inspection.views"
+      ],
+      "inputs": [
+        "胸腰围",
+        "肩宽",
+        "袖窿深",
+        "前后长"
+      ],
+      "interfaces": {
+        "肩侧": "先闭合肩与侧缝，保留颈线、袖窿与下口给后续部件。",
+        "领口": "未加领的 Front.neck 与 Back.neck 可分测弧长。"
+      },
+      "check": "肩点稳定，前后中线垂直，腋下与背面没有陷入。"
+    },
+    {
+      "id": "component.contour",
+      "revision": 1,
+      "title": "省量与分割片",
+      "terms": [
+        "腰省",
+        "侧省",
+        "公主线",
+        "princess seam",
+        "darted panel"
+      ],
+      "applies": "将围差分配到省腿或分割缝，缝合后再量有效接边。",
+      "templates": [
+        "bodice",
+        "top",
+        "skirt",
+        "ruched_wrap"
+      ],
+      "techniques": [
+        "shaping.dart",
+        "shaping.transfer",
+        "shaping.panel"
+      ],
+      "inputs": [
+        "围差",
+        "省尖退量",
+        "目标分割线"
+      ],
+      "interfaces": {
+        "省腿": "将围差分配到省腿或分割缝，缝合后再量有效接边。",
+        "转移": "分割穿过腰口时改为分段配对，避免跨省直缝。"
+      },
+      "check": "省尖无尖锥，两侧缝合后的弧线顺接。"
+    },
+    {
+      "id": "component.arm",
+      "revision": 1,
+      "title": "袖筒与袖山",
+      "terms": [
+        "袖子",
+        "袖山",
+        "sleeve cap",
+        "sleeve"
+      ],
+      "applies": "前后袖山分别配对袖窿，先核实左右与前后方向。",
+      "templates": [
+        "sleeve",
+        "top",
+        "jacket",
+        "sailor_blouse"
+      ],
+      "techniques": [
+        "assembly.sleeve",
+        "assembly.join",
+        "support.anchor"
+      ],
+      "inputs": [
+        "上臂围",
+        "袖山高",
+        "袖窿弧长",
+        "袖长"
+      ],
+      "interfaces": {
+        "袖山": "前后袖山分别配对袖窿，先核实左右与前后方向。",
+        "下口": "SleeveR.cuff 和 SleeveL.cuff 可接收口带或扩展片。"
+      },
+      "check": "手臂外侧无反扭，腋下与内袖缝连贯。"
+    },
+    {
+      "id": "component.edge_band",
+      "revision": 1,
+      "title": "收口带与袖克夫",
+      "terms": [
+        "袖口带",
+        "克夫",
+        "腰头",
+        "cuff band",
+        "waistband"
+      ],
+      "applies": "接收较长布边，按前后或四分点分配余量。",
+      "templates": [
+        "sailor_blouse",
+        "fullness_panel",
+        "pleated_skirt",
+        "ruched_wrap",
+        "curtain"
+      ],
+      "techniques": [
+        "assembly.cuff",
+        "volume.gather",
+        "support.elastic"
+      ],
+      "inputs": [
+        "净围",
+        "接入长",
+        "带高",
+        "开口余量"
+      ],
+      "interfaces": {
+        "长边": "接收较长布边，按前后或四分点分配余量。",
+        "短边": "闭环前核实通过尺寸，需开口时保留搭位。"
+      },
+      "check": "带身不翻卷，收量均匀，末端具备通行余量。"
+    },
+    {
+      "id": "component.stand",
+      "revision": 1,
+      "title": "领座与独立翻片",
+      "terms": [
+        "翻领",
+        "领座",
+        "collar stand",
+        "turnover"
+      ],
+      "applies": "按前后领弧装领座，预留前中安装边。",
+      "templates": [
+        "collar",
+        "top"
+      ],
+      "techniques": [
+        "assembly.stand",
+        "assembly.sequence"
+      ],
+      "inputs": [
+        "前后领弧",
+        "领高",
+        "翻片深",
+        "外展量"
+      ],
+      "interfaces": {
+        "下口": "按前后领弧装领座，预留前中安装边。",
+        "上口": "翻片或外层在内部挂件定位后覆盖。"
+      },
+      "check": "翻片压在座外，领尖对称且颈后无嵌入。"
+    },
+    {
+      "id": "component.cape",
+      "revision": 1,
+      "title": "前后覆肩片",
+      "terms": [
+        "披肩领",
+        "育克",
+        "yoke",
+        "bib"
+      ],
+      "applies": "沿颈肩支撑线搭接前后片。",
+      "templates": [
+        "sailor_blouse"
+      ],
+      "techniques": [
+        "assembly.yoke",
+        "volume.overlay"
+      ],
+      "inputs": [
+        "领深",
+        "肩宽",
+        "背片深度"
+      ],
+      "interfaces": {
+        "上缘": "沿颈肩支撑线搭接前后片。",
+        "外缘": "活动披片留外缘，嵌片则沿切口缝合。"
+      },
+      "check": "前尖不浮，后片不吞入肩缝。"
+    },
+    {
+      "id": "component.rever",
+      "revision": 1,
+      "title": "驳头与后领",
+      "terms": [
+        "驳头",
+        "驳领",
+        "lapel",
+        "rever"
+      ],
+      "applies": "选择连裁翻折或另裁驳头，在翻折方向稳定后接后领。",
+      "templates": [
+        "jacket"
+      ],
+      "techniques": [
+        "assembly.lapel",
+        "volume.crease"
+      ],
+      "inputs": [
+        "折点高度",
+        "领嘴宽",
+        "领底弧"
+      ],
+      "interfaces": {
+        "驳口": "选择连裁翻折或另裁驳头，在翻折方向稳定后接后领。"
+      },
+      "check": "驳口走向、领缺和颈后弧顺接。"
+    },
+    {
+      "id": "component.placket",
+      "revision": 1,
+      "title": "门襟与内挂面",
+      "terms": [
+        "搭门",
+        "挂面",
+        "门襟",
+        "facing",
+        "placket"
+      ],
+      "applies": "挂面贴内层，前缘按开口需求选择连续缝或间隔固定。",
+      "templates": [
+        "jacket"
+      ],
+      "techniques": [
+        "assembly.facing",
+        "assembly.closure"
+      ],
+      "inputs": [
+        "搭门量",
+        "挂面宽",
+        "扣位间距"
+      ],
+      "interfaces": {
+        "前缘": "挂面贴内层，前缘按开口需求选择连续缝或间隔固定。"
+      },
+      "check": "固定点间无明显露缝，固定缝不视作可开合扣。"
+    },
+    {
+      "id": "component.drop",
+      "revision": 1,
+      "title": "短柄与垂饰",
+      "terms": [
+        "领带",
+        "垂饰",
+        "挂件",
+        "pendant",
+        "neckwear"
+      ],
+      "applies": "挂在领座或承托带的专用短边，垂身不和底布长缝。",
+      "templates": [
+        "mounted_drop",
+        "suspended_band",
+        "top"
+      ],
+      "techniques": [
+        "assembly.mount",
+        "assembly.join"
+      ],
+      "inputs": [
+        "安装宽",
+        "垂长",
+        "遮盖量"
+      ],
+      "interfaces": {
+        "柄端": "挂在领座或承托带的专用短边，垂身不和底布长缝。",
+        "盖片": "先收稳柄端，再盖住安装线。"
+      },
+      "check": "挂件不脱离、根部不外露，垂片无反转。"
+    },
+    {
+      "id": "component.ribbon",
+      "revision": 1,
+      "title": "渐变窄带",
+      "terms": [
+        "窄带",
+        "缎带",
+        "tapered strip",
+        "ribbon"
+      ],
+      "applies": "区分绕行、跨越和穿回，按段核对正反面与净空。",
+      "templates": [
+        "tapered_band"
+      ],
+      "techniques": [
+        "support.route",
+        "support.thread",
+        "support.grip",
+        "support.release"
+      ],
+      "inputs": [
+        "绕行长度",
+        "穿孔净空",
+        "自由端长"
+      ],
+      "interfaces": {
+        "走带": "区分绕行、跨越和穿回，按段核对正反面与净空。"
+      },
+      "check": "逐段解除牵引后，交叠顺序和自由端仍成立。"
+    },
+    {
+      "id": "component.wrap",
+      "revision": 1,
+      "title": "连续披布",
+      "terms": [
+        "围巾",
+        "单肩披布",
+        "披巾",
+        "scarf",
+        "wrap cloth"
+      ],
+      "applies": "按肩、颈或物体外包络设支点与转向，不依赖定位点名称。",
+      "templates": [
+        "drape_panel"
+      ],
+      "techniques": [
+        "support.surface",
+        "support.loop",
+        "support.shoulder",
+        "support.route",
+        "inspection.crossing"
+      ],
+      "inputs": [
+        "表面截面",
+        "搭接余量",
+        "落差"
+      ],
+      "interfaces": {
+        "转向": "按肩、颈或物体外包络设支点与转向，不依赖定位点名称。",
+        "自由端": "保留末端垂量，不为防滑而把整圈焊死。"
+      },
+      "check": "背面闭合覆盖，转折处层序正确，释放后不滑脱。"
+    },
+    {
+      "id": "component.pelvis",
+      "revision": 1,
+      "title": "腰臀前后片",
+      "terms": [
+        "臀片",
+        "裙身",
+        "hip shell",
+        "seat"
+      ],
+      "applies": "按前后体积分配腰臀差，必要时后片加省。",
+      "templates": [
+        "skirt",
+        "dress",
+        "ruched_wrap"
+      ],
+      "techniques": [
+        "shaping.seat",
+        "shaping.dart",
+        "inspection.crossing"
+      ],
+      "inputs": [
+        "腰臀围",
+        "臀高",
+        "后片余量"
+      ],
+      "interfaces": {
+        "腰线": "按前后体积分配腰臀差，必要时后片加省。",
+        "下口": "测量 SkirtFront.hem 和 SkirtBack.hem，保持前后独立。"
+      },
+      "check": "最大臀深处有净空，侧缝稳定，后摆不上窜。"
+    },
+    {
+      "id": "component.leg",
+      "revision": 1,
+      "title": "裤片与前后裆弧",
+      "terms": [
+        "裤腿",
+        "裤裆",
+        "shorts",
+        "trousers"
+      ],
+      "applies": "分开核对前后裆和左右腿，闭合内外侧缝。",
+      "templates": [
+        "trousers"
+      ],
+      "techniques": [
+        "shaping.fork",
+        "shaping.seat"
+      ],
+      "inputs": [
+        "臀围",
+        "坐裆深",
+        "前后伸出量",
+        "脚口围"
+      ],
+      "interfaces": {
+        "裆弧": "分开核对前后裆和左右腿，闭合内外侧缝。",
+        "脚口": "每条腿分量前后脚口，按侧缝对齐。"
+      },
+      "check": "裆底不断裂、不嵌入，左右内缝未交叉。"
+    },
+    {
+      "id": "component.sector",
+      "revision": 1,
+      "title": "弧形扩展片",
+      "terms": [
+        "荷叶边",
+        "圆摆",
+        "扇形",
+        "flounce",
+        "radial panel"
+      ],
+      "applies": "按承托边实长配内弧，外摆量由展角和落长控制。",
+      "templates": [
+        "fullness_panel",
+        "circle_skirt"
+      ],
+      "techniques": [
+        "volume.radial",
+        "assembly.extension",
+        "assembly.join"
+      ],
+      "inputs": [
+        "支撑弧长",
+        "展角",
+        "落长"
+      ],
+      "interfaces": {
+        "内弧": "按承托边实长配内弧，外摆量由展角和落长控制。",
+        "侧边": "成环时逐对核对落长和前后方向。"
+      },
+      "check": "根部顺服，外弧自由，侧缝等长。"
+    },
+    {
+      "id": "component.gather",
+      "revision": 1,
+      "title": "抽量接片",
+      "terms": [
+        "抽量",
+        "抽褶",
+        "抽皱",
+        "gathers",
+        "gathered panel"
+      ],
+      "applies": "长边按倍率配短边，在多个控制区内分配余量。",
+      "templates": [
+        "fullness_panel",
+        "curtain"
+      ],
+      "techniques": [
+        "volume.gather",
+        "support.elastic",
+        "support.release"
+      ],
+      "inputs": [
+        "接收长",
+        "倍率",
+        "分区"
+      ],
+      "interfaces": {
+        "根边": "长边按倍率配短边，在多个控制区内分配余量。",
+        "自由边": "保持展开，或单独连接回收片。"
+      },
+      "check": "收量无大块堆积，释放后无局部拉穿。"
+    },
+    {
+      "id": "component.overlay",
+      "revision": 1,
+      "title": "独立覆盖层",
+      "terms": [
+        "叠层",
+        "多层",
+        "tier",
+        "overlay"
+      ],
+      "applies": "逐层固定支撑，外层跨过内层，按需要错开接线。",
+      "templates": [
+        "fullness_panel",
+        "ruched_wrap"
+      ],
+      "techniques": [
+        "volume.overlay",
+        "assembly.sequence",
+        "inspection.crossing"
+      ],
+      "inputs": [
+        "共同承托边",
+        "露出量",
+        "前后净空"
+      ],
+      "interfaces": {
+        "根边": "逐层固定支撑，外层跨过内层，按需要错开接线。",
+        "下口": "保留各层自由缘，不把上层下摆串接到下一层。"
+      },
+      "check": "四面层次可读，未发生里外互换。"
+    },
+    {
+      "id": "component.return",
+      "revision": 1,
+      "title": "内衬与回收口",
+      "terms": [
+        "灯笼",
+        "回折",
+        "内衬",
+        "bubble",
+        "return hem"
+      ],
+      "applies": "将长外层下口收至短内层或独立回收带，控制回折高度。",
+      "templates": [
+        "fullness_panel"
+      ],
+      "techniques": [
+        "volume.return",
+        "support.grip",
+        "support.release"
+      ],
+      "inputs": [
+        "外层余长",
+        "回收围",
+        "内层净长"
+      ],
+      "interfaces": {
+        "回收线": "将长外层下口收至短内层或独立回收带，控制回折高度。"
+      },
+      "check": "底口能通过目标体积，回折不外翻。"
+    },
+    {
+      "id": "component.cross",
+      "revision": 1,
+      "title": "斜向叠襟",
+      "terms": [
+        "斜褶",
+        "交叠前片",
+        "ruched wrap",
+        "diagonal ruching"
+      ],
+      "applies": "不等长边分区收量，斜下缘交叠并保留自由。",
+      "templates": [
+        "ruched_wrap"
+      ],
+      "techniques": [
+        "volume.bias",
+        "volume.gather",
+        "support.elastic"
+      ],
+      "inputs": [
+        "两侧接收深度",
+        "角点抬升量",
+        "覆盖宽"
+      ],
+      "interfaces": {
+        "侧边": "不等长边分区收量，斜下缘交叠并保留自由。"
+      },
+      "check": "褶线朝目标角点汇聚，开衩处有遮挡。"
+    },
+    {
+      "id": "component.fold",
+      "revision": 1,
+      "title": "开放折线与重复褶单元",
+      "terms": [
+        "褶单元",
+        "波浪折",
+        "pleat repeat",
+        "open fold"
+      ],
+      "applies": "选定展开量与收后长度，按需求固定根部或保留开放折口。",
+      "templates": [
+        "pleat_grid",
+        "pleated_skirt",
+        "fullness_panel"
+      ],
+      "techniques": [
+        "volume.pleat",
+        "volume.crease",
+        "volume.wave",
+        "volume.preform"
+      ],
+      "inputs": [
+        "可见节距",
+        "折深",
+        "正反面",
+        "折线数量"
+      ],
+      "interfaces": {
+        "根边": "选定展开量与收后长度，按需求固定根部或保留开放折口。",
+        "折线": "检查山谷方向，区分辅助线、空间预成形与原生折角。"
+      },
+      "check": "释放后褶距可辨，折口未被误缝。"
+    },
+    {
+      "id": "component.case",
+      "revision": 1,
+      "title": "开口双面套",
+      "terms": [
+        "被套",
+        "枕套",
+        "pillowcase",
+        "duvet cover"
+      ],
+      "applies": "配齐两面对应边，留出装入芯体的开口。",
+      "templates": [
+        "duvet_cover",
+        "pillowcase"
+      ],
+      "techniques": [
+        "shaping.cover",
+        "assembly.join"
+      ],
+      "inputs": [
+        "芯体长宽",
+        "松量",
+        "开口位置"
+      ],
+      "interfaces": {
+        "边缘": "配齐两面对应边，留出装入芯体的开口。"
+      },
+      "check": "开口可达，转角不反扭。"
+    },
+    {
+      "id": "component.box",
+      "revision": 1,
+      "title": "箱形围边",
+      "terms": [
+        "坐垫",
+        "沙发罩",
+        "箱形",
+        "cushion",
+        "slipcover"
+      ],
+      "applies": "四周侧片依次接顶面，按是否封底决定下口。",
+      "templates": [
+        "cushion",
+        "slipcover"
+      ],
+      "techniques": [
+        "shaping.support_box",
+        "assembly.join",
+        "inspection.material"
+      ],
+      "inputs": [
+        "物件长宽厚",
+        "包覆余量"
+      ],
+      "interfaces": {
+        "侧围": "四周侧片依次接顶面，按是否封底决定下口。"
+      },
+      "check": "角点相合，平面不扭，开放边位置正确。"
+    },
+    {
+      "id": "component.corner",
+      "revision": 1,
+      "title": "平面垂边与合角",
+      "terms": [
+        "床单",
+        "床笠",
+        "床品",
+        "fitted sheet",
+        "throw"
+      ],
+      "applies": "按垂放或固定需求选自由垂角或裁角合缝。",
+      "templates": [
+        "sheet",
+        "fitted_sheet"
+      ],
+      "techniques": [
+        "shaping.cover",
+        "support.surface"
+      ],
+      "inputs": [
+        "物面长宽",
+        "垂深",
+        "包底量"
+      ],
+      "interfaces": {
+        "角部": "按垂放或固定需求选自由垂角或裁角合缝。"
+      },
+      "check": "物面四角均覆盖，包底尺寸足够。"
+    },
+    {
+      "id": "component.header",
+      "revision": 1,
+      "title": "悬挂头带",
+      "terms": [
+        "窗帘",
+        "帘头",
+        "curtain header"
+      ],
+      "applies": "按轨宽分配头带，长边抽至带宽，分别保留各片自由下垂。",
+      "templates": [
+        "curtain"
+      ],
+      "techniques": [
+        "volume.gather",
+        "support.grip",
+        "inspection.material"
+      ],
+      "inputs": [
+        "轨宽",
+        "帘长",
+        "片数",
+        "常驻支撑"
+      ],
+      "interfaces": {
+        "轨道": "按轨宽分配头带，长边抽至带宽，分别保留各片自由下垂。"
+      },
+      "check": "挂点间距稳定，左右片相遇处有预期覆盖。"
+    }
+  ]
+}

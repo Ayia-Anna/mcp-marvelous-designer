@@ -1,6 +1,6 @@
 """Resolve individual construction requests in wear order with an explicit design review."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -49,6 +49,14 @@ class Layer(BaseModel):
         "tapered_band",
         "suspended_band",
         "mounted_drop",
+        "pleat_grid",
+        "cushion",
+        "slipcover",
+        "curtain",
+        "sheet",
+        "fitted_sheet",
+        "pillowcase",
+        "duvet_cover",
     ]
     attachments: list[Attachment] = Field(default_factory=list, max_length=64)
     placement: Literal["auto", "anchors", "manual", "attached", "supported", "wrapped"] = "auto"
@@ -57,6 +65,10 @@ class Layer(BaseModel):
     support_path: list[Span] | None = None
     overlap_zones: list[Literal["waist", "chest", "hip"]] | None = None
     collision_layer: int | None = Field(default=None, ge=0, le=100)
+    role_layers: dict[str, Annotated[int, Field(strict=True, ge=0, le=100)]] = Field(
+        default_factory=dict,
+        description="Per-role collision layers for local overlaps. Restore prior values after fitting.",
+    )
     parameters: dict[str, Any] = Field(default_factory=dict)
     drape: Literal["soft", "balanced", "structured"] = "balanced"
     fabric_presets: dict[str, str] = Field(default_factory=dict)
@@ -79,23 +91,28 @@ def _luma(value):
     )
 
 
-def _free_edge(draft, role, label, used):
+def measure_edge(draft, role, label):
     idx = draft["edge_ids"].get(role, {}).get(label)
     if idx is None:
         raise ValueError(f"Unknown edge {role}.{label}.")
     piece = next(p for p in draft["patterns"] if p["ref"] == role)
     name = piece["name"]
+    points = piece["points"]
+    corners = [i for i, p in enumerate(points) if p["type"] == 0] + [len(points)]
+    chain = (points + points[:1])[corners[idx] : corners[idx + 1] + 1]
+    return name, idx, estimate_arc_length([(p["x"], p["y"]) for p in chain])
+
+
+def _free_edge(draft, role, label, used):
+    name, idx, length = measure_edge(draft, role, label)
     if (name, idx) in used or any(
         s["pattern_" + side] == role and s["edge_" + side] == idx
         for s in draft["seams"]
         for side in "ab"
     ):
         raise ValueError(f"Edge already sewn: {name}.{label}.")
-    points = piece["points"]
-    corners = [i for i, p in enumerate(points) if p["type"] == 0] + [len(points)]
-    chain = (points + points[:1])[corners[idx] : corners[idx + 1] + 1]
     used.add((name, idx))
-    return name, idx, estimate_arc_length([(p["x"], p["y"]) for p in chain])
+    return name, idx, length
 
 
 def _attach(attachments, drafts, draft, assembly, used):
@@ -155,7 +172,7 @@ def plan(layers, body, unit, prefix, require_body):
         if placement == "auto":
             placement = (
                 "manual"
-                if draft["category"] == "drape" and not item.arrangement_points
+                if draft["category"] != "apparel" and not item.arrangement_points
                 else "anchors"
             )
         request["auto_arrange"] = placement == "anchors"
@@ -165,6 +182,8 @@ def plan(layers, body, unit, prefix, require_body):
                 raise ValueError("Use support_path on a continuous panel or strip.")
             path = route(item.support_path, UNITS[unit], draft["dimensions_mm"]["length"])
         roles = set(draft["edge_ids"])
+        if item.role_layers.keys() - roles:
+            raise ValueError(f"Unknown collision layer role. Choose from {sorted(roles)}.")
         if (item.colors.keys() | item.fabric_presets.keys()) - roles - {"*"}:
             raise ValueError(f"Use roles from {item.component}: {sorted(roles)}")
         if item.fabric_presets:
@@ -174,6 +193,7 @@ def plan(layers, body, unit, prefix, require_body):
         outer = {role for group in draft["outer_groups"] for role in group}
         base = item.collision_layer if item.collision_layer is not None else 0
         request["layers"] = {role: base + int(role in outer) for role in sorted(roles)}
+        request["layers"].update(item.role_layers)
         dims = draft["dimensions_mm"]
         warnings = []
         if not item.attachments and item.component in ("collar", "sleeve", "mounted_drop"):

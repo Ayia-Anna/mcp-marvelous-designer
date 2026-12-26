@@ -1,0 +1,1098 @@
+{
+  "schema_version": 1,
+  "combinations": [
+    {
+      "id": "combine.panelled",
+      "revision": 1,
+      "title": "分割衣身与侧片",
+      "terms": [
+        "公主线衣身",
+        "panelled bodice"
+      ],
+      "applies": "将收腰量分配到连续分割缝。",
+      "components": [
+        "component.shell",
+        "component.contour"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "将收腰量分配到连续分割缝。",
+        "先对胸高与腰位，再合侧片和肩缝。"
+      ],
+      "check": "侧片接缝顺滑，胸点没有尖角。",
+      "limit": "换侧胸省时重新量胸点，避免沿用分割片边号。",
+      "layers": {
+        "base": {
+          "component": "bodice",
+          "parameters": {
+            "dart_intake": 14,
+            "shaping": "princess"
+          }
+        }
+      }
+    },
+    {
+      "id": "combine.mounted",
+      "revision": 1,
+      "title": "翻领下的短柄挂件",
+      "terms": [
+        "领带",
+        "领下垂饰",
+        "collar attachment",
+        "mounted tie"
+      ],
+      "applies": "先完成肩撑和袖子，保留领座中段。",
+      "components": [
+        "component.shell",
+        "component.arm",
+        "component.stand",
+        "component.drop"
+      ],
+      "techniques": [
+        "assembly.mount",
+        "assembly.sequence",
+        "inspection.crossing"
+      ],
+      "steps": [
+        "先完成肩撑和袖子，保留领座中段。",
+        "装好领座，接挂件柄端，后加盖片。",
+        "最后放下翻领，解除临时层级。"
+      ],
+      "check": "挂件不顶开领面，中线垂直，背领没有多余窄带。",
+      "limit": "短柄不能替代可解的绕结。",
+      "layer_recipe": "assembly.mount"
+    },
+    {
+      "id": "combine.paired",
+      "revision": 1,
+      "title": "袖筒接抽量片与收口",
+      "terms": [
+        "灯笼袖",
+        "bishop sleeve",
+        "sleeve extension"
+      ],
+      "applies": "分别核对两袖净口，接入抽量片。",
+      "components": [
+        "component.shell",
+        "component.arm",
+        "component.stand",
+        "component.edge_band",
+        "component.gather",
+        "component.return"
+      ],
+      "techniques": [
+        "assembly.extension",
+        "assembly.sequence",
+        "inspection.views"
+      ],
+      "steps": [
+        "分别核对两袖净口，接入抽量片。",
+        "闭合两侧袖筒，再收至净口带。"
+      ],
+      "check": "收口位置稳定，肘部无束缚。",
+      "limit": "改袖口时两侧接收长度和倍率必须同步。",
+      "layer_recipe": "assembly.extension"
+    },
+    {
+      "id": "combine.bib",
+      "revision": 1,
+      "title": "前嵌片与后覆肩",
+      "terms": [
+        "嵌片",
+        "back yoke"
+      ],
+      "applies": "先穿稳衣身和袖筒。",
+      "components": [
+        "component.shell",
+        "component.arm",
+        "component.edge_band",
+        "component.cape"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先穿稳衣身和袖筒。",
+        "接袖口，再将嵌片配入领口和后肩。"
+      ],
+      "check": "嵌缝两端整齐，肩部无顶起。",
+      "limit": "活动外搭需切换为独立覆片。",
+      "layers": {
+        "base": {
+          "component": "sailor_blouse",
+          "parameters": {
+            "sailor_inset": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "combine.opening",
+      "revision": 1,
+      "title": "分裁驳头与内贴边",
+      "terms": [
+        "驳头挂面",
+        "seamed lapel"
+      ],
+      "applies": "先确定前中线和搭门。",
+      "components": [
+        "component.shell",
+        "component.arm",
+        "component.placket",
+        "component.rever"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先确定前中线和搭门。",
+        "按阶段安装内贴边、分裁驳头和后领，检查翻折。"
+      ],
+      "check": "两边领缺位置对应，挂面不露。",
+      "limit": "原生开合扣件和自动滚折不在该计划内。",
+      "layers": {
+        "base": {
+          "component": "jacket",
+          "parameters": {
+            "lapel_construction": "seamed",
+            "facing_width": 44,
+            "closure": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "combine.neckfall",
+      "revision": 1,
+      "title": "领口接弧形垂片",
+      "terms": [
+        "前领荷叶边",
+        "领口垂片",
+        "neck flounce",
+        "jabot"
+      ],
+      "applies": "稳定肩撑衣身并复测前领。",
+      "components": [
+        "component.shell",
+        "component.contour",
+        "component.sector"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "volume.gather",
+        "inspection.material",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "稳定肩撑衣身并复测前领。",
+        "让弧片与前身同向垂下，接合内弧，两侧留开。",
+        "检查领尖与肩的距离，再释放外层。要根部细褶可增大 fullness，保持根部平顺则只增大展角。复核肩端是否浮起，比较不同弯曲刚度的垂落。"
+      ],
+      "check": "附片覆盖领下，边缘无翻面或嵌入。",
+      "limit": "此处按同向覆片接合，不适用于向上立领。",
+      "layers": {
+        "base": {
+          "component": "bodice",
+          "parameters": {
+            "dart_intake": 12,
+            "front_neck_depth": 110,
+            "waist_ease": 80
+          }
+        },
+        "fall": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 118,
+            "spread_deg": 112
+          },
+          "placement": "attached"
+        }
+      },
+      "joins": [
+        {
+          "support": "base.Front.neck",
+          "attach": "fall.Panel.top",
+          "pairing": "start_to_start"
+        }
+      ]
+    },
+    {
+      "id": "combine.loop",
+      "surface_forms": {
+        "cloth": "open_loop"
+      },
+      "revision": 1,
+      "title": "肩撑外层与开放绕带",
+      "terms": [
+        "绕颈",
+        "环绕披搭",
+        "open loop",
+        "draped scarf"
+      ],
+      "applies": "先合分割衣身，测穿好后的颈肩外包络。",
+      "components": [
+        "component.shell",
+        "component.contour",
+        "component.wrap"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "support.loop",
+        "support.release",
+        "inspection.crossing"
+      ],
+      "steps": [
+        "先合分割衣身，测穿好后的颈肩外包络。",
+        "选连续布绕行，预览空间路径和两侧垂端。",
+        "从颈后到前端检查层序，逐步解除临时牵引。"
+      ],
+      "check": "颈后有间隙，前端落在衣身外侧，移除临时约束后不滑落。",
+      "limit": "平面草图只表示用量。用 md_place_surface_sheet 的 open_loop 替代第二次平面创建，勿重复导入。",
+      "layers": {
+        "base": {
+          "component": "bodice",
+          "parameters": {
+            "shaping": "princess",
+            "dart_intake": 12
+          }
+        },
+        "cloth": {
+          "component": "drape_panel",
+          "parameters": {
+            "length": 1320,
+            "depth": 64
+          },
+          "placement": "wrapped"
+        }
+      }
+    },
+    {
+      "id": "combine.thread",
+      "revision": 1,
+      "title": "转向窄带与穿回",
+      "terms": [
+        "打结",
+        "窄带路径",
+        "threaded band"
+      ],
+      "applies": "量绕行路径与穿回净空。",
+      "components": [
+        "component.ribbon"
+      ],
+      "techniques": [
+        "support.route",
+        "support.thread",
+        "inspection.views"
+      ],
+      "steps": [
+        "量绕行路径与穿回净空。",
+        "保持交叉点层序，依次穿回、收紧、释放。"
+      ],
+      "check": "确认有真实穿回和足够尾长。",
+      "limit": "路径预算不能保证形成可解结。",
+      "layer_recipe": "support.route"
+    },
+    {
+      "id": "combine.shoulder",
+      "surface_forms": {
+        "cloth": "shoulder_wrap"
+      },
+      "revision": 1,
+      "title": "单肩承托与自由端",
+      "terms": [
+        "单肩披搭",
+        "shoulder drape"
+      ],
+      "applies": "按肩和侧腰标出转向位置。",
+      "components": [
+        "component.wrap"
+      ],
+      "techniques": [
+        "support.shoulder",
+        "support.surface",
+        "inspection.crossing"
+      ],
+      "steps": [
+        "按肩和侧腰标出转向位置。",
+        "先铺内层，再跨肩覆盖并检查自由端。"
+      ],
+      "check": "肩后不扭，侧面不脱。",
+      "limit": "平面尺寸不能决定空间路径，先验证三维包络。",
+      "layers": {
+        "cloth": {
+          "component": "drape_panel",
+          "parameters": {},
+          "placement": "wrapped"
+        }
+      }
+    },
+    {
+      "id": "combine.fitted",
+      "revision": 1,
+      "title": "腰臀差与直下摆",
+      "terms": [
+        "贴体下装",
+        "fitted lower"
+      ],
+      "applies": "以最大臀围加活动量定下段。",
+      "components": [
+        "component.pelvis",
+        "component.contour"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "以最大臀围加活动量定下段。",
+        "将腰臀差分配给侧弧与省，按前后体积分配余量。"
+      ],
+      "check": "腰线稳定，后臀不穿，步幅足够。",
+      "limit": "紧口需另设穿脱与步行余量。",
+      "layers": {
+        "base": {
+          "component": "skirt",
+          "parameters": {
+            "hem_flare": 0,
+            "back_dart_extra": 14,
+            "hip_ease": 42
+          }
+        }
+      }
+    },
+    {
+      "id": "combine.separates",
+      "revision": 1,
+      "title": "独立分腿下装与收省短上身",
+      "terms": [
+        "分腿叠穿",
+        "短裤上衣",
+        "layered shorts",
+        "darted separates"
+      ],
+      "applies": "上下装各自承重，在腰部相遇或重叠。",
+      "components": [
+        "component.leg",
+        "component.shell",
+        "component.contour"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "support.anchor",
+        "inspection.crossing",
+        "inspection.views"
+      ],
+      "steps": [
+        "下装先按坐裆深定位，确认前后裆弧位于躯干中线，后片绕过臀峰。先闭合腿筒和裆缝，腰口稳定后再放上片。",
+        "按实际胸点调整侧省，检查衣身下口与腰口重叠区。外穿时从已穿好的外包络量取松量，独立下摆不与裤腰误缝。",
+        "撤销临时层级后，让两个开口独立稳定，复核腰侧、背腰和两腿之间。"
+      ],
+      "check": "前后中线没有扭转，腰口不滑移，前裆和臀峰没有穿出。",
+      "limit": "上衣内收时按实际覆盖关系调换顺序。胸点、坐裆和腰线需要复量。",
+      "layers": {
+        "lower": {
+          "component": "trousers",
+          "parameters": {
+            "leg_length": 175,
+            "leg_opening": 620,
+            "waist_ease": 28,
+            "hip_ease": 70
+          }
+        },
+        "upper": {
+          "component": "bodice",
+          "parameters": {
+            "shaping": "side_bust",
+            "apex_above_waist": 158,
+            "dart_intake": 12,
+            "waist_ease": 86,
+            "chest_ease": 80
+          },
+          "collision_layer": 1
+        }
+      }
+    },
+    {
+      "id": "combine.legs",
+      "revision": 1,
+      "title": "前后裆与独立腿筒",
+      "terms": [
+        "分腿",
+        "four panel pants"
+      ],
+      "applies": "以坐裆深和臀围核对前后裆弧。",
+      "components": [
+        "component.leg"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "以坐裆深和臀围核对前后裆弧。",
+        "分别闭合腿筒和裆弧，按实际姿势检查腿间。"
+      ],
+      "check": "侧缝向下，后腰不下坠。",
+      "limit": "坐姿和大步需另测。",
+      "layers": {
+        "base": {
+          "component": "trousers"
+        }
+      }
+    },
+    {
+      "id": "combine.waist",
+      "revision": 1,
+      "title": "上下片腰线拼接",
+      "terms": [
+        "连腰",
+        "waist seam"
+      ],
+      "applies": "先稳定肩部和腰臀轮廓。",
+      "components": [
+        "component.shell",
+        "component.pelvis"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先稳定肩部和腰臀轮廓。",
+        "将前后腰口按侧缝对齐，分段检查后再联合模拟。"
+      ],
+      "check": "前后腰线相合，下片不拖歪衣身。",
+      "limit": "需要穿脱时保留开口。",
+      "layers": {
+        "base": {
+          "component": "dress"
+        }
+      }
+    },
+    {
+      "id": "combine.biased",
+      "revision": 1,
+      "title": "不等长侧缝与斜交覆盖",
+      "terms": [
+        "斜抽褶",
+        "asymmetric ruching"
+      ],
+      "applies": "先以腰头、后片及内前片形成支撑。",
+      "components": [
+        "component.pelvis",
+        "component.edge_band",
+        "component.cross",
+        "component.overlay"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先以腰头、后片及内前片形成支撑。",
+        "按两侧有效接收段分配外片余量，抬起短侧角。",
+        "保持斜下摆交叉自由，释放后再调角点。"
+      ],
+      "check": "斜褶汇向短侧，开衩上方有完整内片遮挡。",
+      "limit": "外片过宽先减额外横量，勿把整圈腰头抽紧。",
+      "layers": {
+        "base": {
+          "component": "ruched_wrap"
+        }
+      }
+    },
+    {
+      "id": "combine.sweep",
+      "revision": 1,
+      "title": "成对扇片与连续圆摆",
+      "terms": [
+        "圆摆",
+        "circular flare"
+      ],
+      "applies": "由净腰弧和圆周比例定内径。",
+      "components": [
+        "component.sector"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "由净腰弧和圆周比例定内径。",
+        "闭合侧边，悬垂后再校正外弧。"
+      ],
+      "check": "腰位贴合，斜向垂量平衡。",
+      "limit": "外摆大小和根部抽量分别控制。",
+      "layers": {
+        "base": {
+          "component": "circle_skirt",
+          "parameters": {
+            "sweep": 0.75,
+            "hem_band": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "combine.flare",
+      "revision": 1,
+      "title": "合体基片下接双弧片",
+      "terms": [
+        "接摆",
+        "paired flare"
+      ],
+      "applies": "先稳定腰臀基片，按前后下口分别取长。",
+      "components": [
+        "component.pelvis",
+        "component.sector"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "support.surface",
+        "inspection.crossing",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先稳定腰臀基片，按前后下口分别取长。",
+        "弧片根边接下口，前右接后左，前左接后右。",
+        "闭合两侧后同时放开下摆。"
+      ],
+      "check": "转折高度一致，膝部有活动量，外弧连续。",
+      "limit": "内弧不必等长。三维导入后按实际边序重配。",
+      "layers": {
+        "base": {
+          "component": "skirt",
+          "parameters": {
+            "hem_flare": 0,
+            "skirt_length": 515,
+            "back_dart_extra": 12,
+            "hip_ease": 44
+          }
+        },
+        "front": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 275,
+            "spread_deg": 95
+          },
+          "placement": "attached"
+        },
+        "back": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 275,
+            "spread_deg": 95
+          },
+          "placement": "attached"
+        }
+      },
+      "joins": [
+        {
+          "support": "base.SkirtFront.hem",
+          "attach": "front.Panel.top"
+        },
+        {
+          "support": "base.SkirtBack.hem",
+          "attach": "back.Panel.top"
+        },
+        {
+          "support": "front.Panel.right",
+          "attach": "back.Panel.left"
+        },
+        {
+          "support": "front.Panel.left",
+          "attach": "back.Panel.right"
+        }
+      ],
+      "settle_together": [
+        [
+          "front",
+          "back"
+        ]
+      ]
+    },
+    {
+      "id": "combine.tiers",
+      "revision": 1,
+      "title": "同根独立覆层",
+      "terms": [
+        "层叠下摆",
+        "independent tiers"
+      ],
+      "applies": "先固定承托带和最长内层。",
+      "components": [
+        "component.edge_band",
+        "component.gather",
+        "component.overlay"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先固定承托带和最长内层。",
+        "逐层接入较短的覆盖片，每层独立收至根边。",
+        "保持各层下摆自由，最后一起释放。"
+      ],
+      "check": "三层分别露出，后片覆盖，外层不钻入内层。",
+      "limit": "共用接缝需现场核对，不能复用时分成错位平行接线。",
+      "layers": {
+        "inner": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 470,
+            "top_band": 38,
+            "fullness": 1.85,
+            "close_sides": 1
+          },
+          "placement": "attached"
+        },
+        "middle": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 345,
+            "fullness": 1.95,
+            "close_sides": 1
+          },
+          "placement": "attached"
+        },
+        "outer": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 225,
+            "fullness": 2.05,
+            "close_sides": 1
+          },
+          "placement": "attached"
+        }
+      },
+      "dimensions": {
+        "inner.support_length": {
+          "measurement": "waist",
+          "ease_mm": 16,
+          "factor": 1
+        }
+      },
+      "joins": [
+        {
+          "support": "inner.Support.bottom",
+          "attach": "middle.Panel.top",
+          "shared_support": true,
+          "gather": true
+        },
+        {
+          "support": "inner.Support.bottom",
+          "attach": "outer.Panel.top",
+          "shared_support": true,
+          "gather": true
+        }
+      ]
+    },
+    {
+      "id": "combine.balloon",
+      "revision": 1,
+      "title": "长外片与短里片回收",
+      "terms": [
+        "泡泡下摆",
+        "balloon hem"
+      ],
+      "applies": "先合短里层，校验经过最大围度的余量。",
+      "components": [
+        "component.edge_band",
+        "component.gather",
+        "component.return",
+        "component.overlay"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先合短里层，校验经过最大围度的余量。",
+        "外片上口附在承托带，下口抽至内层下口。",
+        "将多余落长向内回折后释放。"
+      ],
+      "check": "下口藏在圆弧内，里层不外翻。",
+      "limit": "腰臀差大时先放宽内层，避免锁住步幅。",
+      "layers": {
+        "inner": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 350,
+            "top_band": 36,
+            "fullness": 1.56,
+            "close_sides": 1
+          },
+          "placement": "attached"
+        },
+        "outer": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 460,
+            "fullness": 2.1,
+            "close_sides": 1
+          },
+          "placement": "attached"
+        }
+      },
+      "dimensions": {
+        "inner.support_length": {
+          "measurement": "waist",
+          "ease_mm": 16,
+          "factor": 1
+        }
+      },
+      "joins": [
+        {
+          "support": "inner.Support.bottom",
+          "attach": "outer.Panel.top",
+          "shared_support": true,
+          "gather": true
+        },
+        {
+          "support": "inner.Panel.bottom",
+          "attach": "outer.Panel.bottom",
+          "pairing": "start_to_start",
+          "gather": true
+        }
+      ]
+    },
+    {
+      "id": "combine.waves",
+      "revision": 1,
+      "title": "成对开放波折片",
+      "terms": [
+        "开放波浪",
+        "wave folds"
+      ],
+      "applies": "用两段等长根带分配开口折量。",
+      "components": [
+        "component.fold",
+        "component.edge_band",
+        "component.sector"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "用两段等长根带分配开口折量。",
+        "按标线交替预折，侧边配准且不封住折口。",
+        "解除临时定形，观察折峰是否延续到下摆。"
+      ],
+      "check": "山谷交替，接缝处波形连续。",
+      "limit": "辅助线不写入原生折角，需人工设角或先做空间预折。",
+      "layers": {
+        "front": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 420,
+            "top_band": 34,
+            "fullness": 1.5,
+            "guide_count": 10,
+            "spread_deg": 62
+          },
+          "placement": "attached"
+        },
+        "back": {
+          "component": "fullness_panel",
+          "parameters": {
+            "length": 420,
+            "top_band": 34,
+            "fullness": 1.5,
+            "guide_count": 10,
+            "spread_deg": 62
+          },
+          "placement": "attached"
+        }
+      },
+      "dimensions": {
+        "front.support_length": {
+          "measurement": "waist",
+          "ease_mm": 16,
+          "factor": 0.5
+        },
+        "back.support_length": {
+          "measurement": "waist",
+          "ease_mm": 16,
+          "factor": 0.5
+        }
+      },
+      "joins": [
+        {
+          "support": "front.Support.right",
+          "attach": "back.Support.left"
+        },
+        {
+          "support": "front.Support.left",
+          "attach": "back.Support.right"
+        },
+        {
+          "support": "front.Panel.right",
+          "attach": "back.Panel.left"
+        },
+        {
+          "support": "front.Panel.left",
+          "attach": "back.Panel.right"
+        }
+      ],
+      "settle_together": [
+        [
+          "front",
+          "back"
+        ]
+      ]
+    },
+    {
+      "id": "combine.repeat",
+      "revision": 1,
+      "title": "重复折单元与根部约束",
+      "terms": [
+        "百褶",
+        "accordion pleats"
+      ],
+      "applies": "先量收后节距与折深。",
+      "components": [
+        "component.fold"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先量收后节距与折深。",
+        "在单元内验证正反面和折向，再扩展到目标宽度。"
+      ],
+      "check": "收后总长匹配，末端不封死。",
+      "limit": "仅为试片，辅助线不保证折痕持久。",
+      "layers": {
+        "base": {
+          "component": "pleat_grid"
+        }
+      }
+    },
+    {
+      "id": "combine.hanging",
+      "revision": 1,
+      "title": "双幅抽量与悬挂",
+      "terms": [
+        "帘头抽量",
+        "hanging panels"
+      ],
+      "applies": "先固定轨道头带。",
+      "components": [
+        "component.header",
+        "component.gather"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先固定轨道头带。",
+        "各片按独立倍率收至对应头带，逐片释放。"
+      ],
+      "check": "帘脚齐平，头带不坠。",
+      "limit": "纸样不创建轨道和常驻挂点。",
+      "layers": {
+        "base": {
+          "component": "curtain"
+        }
+      }
+    },
+    {
+      "id": "combine.boxed",
+      "revision": 1,
+      "title": "六面包合",
+      "terms": [
+        "方垫",
+        "boxed cushion"
+      ],
+      "applies": "先对齐上下面及侧围长宽。",
+      "components": [
+        "component.box"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "先对齐上下面及侧围长宽。",
+        "核实角点，再依次合围。"
+      ],
+      "check": "四角对应，底面方向正确。",
+      "limit": "封闭壳不自动填充。",
+      "layers": {
+        "base": {
+          "component": "cushion"
+        }
+      }
+    },
+    {
+      "id": "combine.skirted",
+      "revision": 1,
+      "title": "顶面与四面垂围",
+      "terms": [
+        "模块罩",
+        "open base cover"
+      ],
+      "applies": "顶面先落在支承物上。",
+      "components": [
+        "component.box"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "顶面先落在支承物上。",
+        "按深度合四角，底口自由。"
+      ],
+      "check": "四侧不反扭。",
+      "limit": "非箱形物体需要另取局部截面。",
+      "layers": {
+        "base": {
+          "component": "slipcover"
+        }
+      }
+    },
+    {
+      "id": "combine.corners",
+      "revision": 1,
+      "title": "裁角与包底",
+      "terms": [
+        "包角",
+        "corner seams"
+      ],
+      "applies": "量取厚度和包底余量。",
+      "components": [
+        "component.corner"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "量取厚度和包底余量。",
+        "四角合缝后从顶面向下贴合。"
+      ],
+      "check": "底口能包入目标深度。",
+      "limit": "底部松紧需另外处理。",
+      "layers": {
+        "base": {
+          "component": "fitted_sheet"
+        }
+      }
+    },
+    {
+      "id": "combine.flat",
+      "revision": 1,
+      "title": "矩形自由垂边",
+      "terms": [
+        "自由搭布",
+        "flat sheet"
+      ],
+      "applies": "比较物面尺寸和垂量。",
+      "components": [
+        "component.corner"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "比较物面尺寸和垂量。",
+        "先铺顶面，沿四边逐步释放。"
+      ],
+      "check": "垂角无夹入。",
+      "limit": "无固定边时需核实摩擦。",
+      "layers": {
+        "base": {
+          "component": "sheet"
+        }
+      }
+    },
+    {
+      "id": "combine.envelope",
+      "revision": 1,
+      "title": "双片留口包套",
+      "terms": [
+        "装芯开口",
+        "envelope cover"
+      ],
+      "applies": "标出对合边和开口。",
+      "components": [
+        "component.case"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "标出对合边和开口。",
+        "闭合其余边并确认可以装入。"
+      ],
+      "check": "开口完整，角点相合。",
+      "limit": "填充物另行准备。",
+      "layers": {
+        "base": {
+          "component": "duvet_cover"
+        }
+      }
+    },
+    {
+      "id": "combine.end_open",
+      "revision": 1,
+      "title": "短边留口包套",
+      "terms": [
+        "短边开口",
+        "open end case"
+      ],
+      "applies": "按芯体加放松量。",
+      "components": [
+        "component.case"
+      ],
+      "techniques": [
+        "assembly.sequence",
+        "inspection.views",
+        "inspection.recovery"
+      ],
+      "steps": [
+        "按芯体加放松量。",
+        "定位短边开口，再核对两片对应角点。"
+      ],
+      "check": "开口方向可用。",
+      "limit": "不自动生成翻入式搭盖。",
+      "layers": {
+        "base": {
+          "component": "pillowcase"
+        }
+      }
+    }
+  ]
+}

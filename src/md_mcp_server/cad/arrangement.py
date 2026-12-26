@@ -91,6 +91,13 @@ def _targets(role, roles, dims):
     }.get(role, [])
 
 
+def _anchor_family(tokens):
+    levels = [token for token in tokens if token.isdigit()]
+    if len(levels) == 1 and len(tokens) >= 3:
+        return tuple(token for token in tokens if not token.isdigit())
+    return None
+
+
 def plan_arrangement(draft, points, avatar_count):
     def point_name(point):
         if isinstance(point, dict):
@@ -126,8 +133,22 @@ def plan_arrangement(draft, points, avatar_count):
     confirm = sorted(
         role for role, point in chosen.items() if point in shared and sources[role] != "explicit"
     )
+    # Offer other levels on the same side for inspection. Numbering is rig-specific.
+    families = {}
+    for tokens, candidates in indexed.items():
+        family = _anchor_family(tokens)
+        if family and len(candidates) == 1 and names[candidates[0]] == 1:
+            families.setdefault(family, set()).add(candidates[0])
+    alternatives = {}
+    for role, point in chosen.items():
+        if sources[role] == "semantic":
+            family = _anchor_family(_tokens(point))
+            options = families.get(family, set()) - set(chosen.values())
+            if options:
+                alternatives[role] = sorted(options)
     return dict(
         assignments=chosen,
+        alternative_points=alternatives,
         sources=sources,
         semantic_targets=hints,
         unresolved=unresolved,

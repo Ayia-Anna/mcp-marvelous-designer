@@ -11,6 +11,8 @@ def panel(d: Draft, m: dict) -> None:
     width = base * m["fullness"]
     angle = radians(m["spread_deg"])
     extra, n = m["extra_drop"], m["guide_count"]
+    if m["close_sides"] and extra:
+        raise ValueError("Closing a loop requires equal side lengths. Use extra_drop=0.")
     if 0 < m["top_band"] < 8:
         raise ValueError("Use top_band=0 or at least 8 mm.")
     if width > 15000 or width / (n + 1) < 6:
@@ -74,6 +76,14 @@ def panel(d: Draft, m: dict) -> None:
         d.finishing.append(
             "Join Panel.top to the measured support, using the declared fullness for gathering."
         )
-    d.finishing.append(
-        "Open sides. Verify support, seam direction and side lengths before closing or duplicating."
-    )
+    if m["close_sides"]:
+        for role in ("Panel", "Support", "Return"):
+            if role in d.pieces:
+                d.sew(role, "right", role, "left")
+        d.finishing.append(
+            "Closed loop. Check opening clearance and seam alignment before settling."
+        )
+    else:
+        d.finishing.append(
+            "Open sides. Verify support, seam direction and side lengths before closing or duplicating."
+        )

@@ -650,7 +650,7 @@ async def test_real_stdio_server_handshake_and_tool_call(mock_md_env):
             init = await session.initialize()
             assert "md_search_knowledge" in init.instructions
             tools = await session.list_tools()
-            assert len(tools.tools) == 35
+            assert len(tools.tools) == 36
             assert {
                 "md_search_knowledge",
                 "md_get_construction_guide",

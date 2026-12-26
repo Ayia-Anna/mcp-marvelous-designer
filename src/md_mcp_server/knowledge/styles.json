@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "styles": [
+    {
+      "id": "style.balloon",
+      "revision": 1,
+      "title": "南瓜裙",
+      "terms": [
+        "灯笼裙",
+        "泡泡裙",
+        "bubble skirt",
+        "balloon skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.balloon",
+      "applies": "用短内层与长外层的落差做圆鼓轮廓。",
+      "check": "回折线藏在外层内，坐臀及腿部有余量。"
+    },
+    {
+      "id": "style.circle",
+      "revision": 1,
+      "title": "伞裙",
+      "terms": [
+        "圆裙",
+        "circle skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.sweep",
+      "applies": "腰口贴合，摆量由弧度逐渐放大。",
+      "check": "摆围连贯，腰口没有意外抽量。"
+    },
+    {
+      "id": "style.column",
+      "revision": 1,
+      "title": "包臀裙",
+      "terms": [
+        "紧身裙",
+        "pencil skirt",
+        "fitted skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.fitted",
+      "applies": "以后片塑形和低摆量贴合腰臀。",
+      "check": "检查臀峰、步幅及前后腰高。"
+    },
+    {
+      "id": "style.flared",
+      "revision": 1,
+      "title": "鱼尾裙",
+      "terms": [
+        "人鱼裙",
+        "mermaid skirt",
+        "fishtail skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.flare",
+      "applies": "在合体上段下方增加集中展开的摆量。",
+      "check": "转折线避开膝部受限区，外摆连续。"
+    },
+    {
+      "id": "style.ruched",
+      "revision": 1,
+      "title": "抽褶裙",
+      "terms": [
+        "抽皱裙",
+        "侧抽褶裙",
+        "ruched skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.biased",
+      "applies": "通过前片交叠与单侧收量建立斜向褶线。",
+      "check": "前片斜交且内层遮盖，腰头平整。"
+    },
+    {
+      "id": "style.tiered",
+      "revision": 1,
+      "title": "蛋糕裙",
+      "terms": [
+        "多层裙",
+        "层叠裙",
+        "tiered skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.tiers",
+      "applies": "不同落长的自由下摆形成阶梯轮廓。",
+      "check": "上短下长，层间无意外串缝。"
+    },
+    {
+      "id": "style.wave",
+      "revision": 1,
+      "title": "波浪折叠裙",
+      "terms": [
+        "波浪裙",
+        "wave skirt"
+      ],
+      "category": "skirt",
+      "combination": "combine.waves",
+      "applies": "开放折口配合弧形下摆形成起伏。",
+      "check": "折向交替且各段没有被压平。"
+    }
+  ]
+}

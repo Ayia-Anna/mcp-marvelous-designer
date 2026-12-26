@@ -6,11 +6,29 @@ import shutil
 import uuid
 from typing import Literal
 
-from ..cad.spatial import Wrap, draft_sheet, segmented_arc, vertices
+from ..cad.spatial import Wrap, draft_sheet, segmented_arc, trace_grid, vertices
 from ..protocol import BridgeRPCError
 from ..vision.crossings import crossings, thin_mesh
 from ..vision.silhouette import drape_profile
 from .common import ensure_operation_id, error_result, ok_result
+
+
+def arc_edge_review(report, lengths):
+    """Compare the traced contour with the candidate UV order, never authorize sewing."""
+    side = report["side_length_mm"]
+    edges = report.get("trace_edges", dict(start=0, bottom=1, end=2, top=3))
+    expected = [side] * 4
+    expected[edges["top"]] = report["top_cut_mm"]
+    expected[edges["bottom"]] = report["bottom_cut_mm"]
+    result = dict(expected_mm=expected, verify_endpoints=True, matches_lengths=False)
+    if len(lengths) != 4 or not all(isinstance(x, (int, float)) and x > 0 for x in lengths):
+        return result
+    pairs = list(zip(lengths, expected, strict=True))
+    result.update(
+        actual_over_planned=[a / b for a, b in pairs],
+        matches_lengths=all(abs(a - b) <= max(0.5, 0.02 * min(a, b)) for a, b in pairs),
+    )
+    return result
 
 
 def sample(client, config, instance, revision, source, reader=vertices):
@@ -43,7 +61,7 @@ def sample(client, config, instance, revision, source, reader=vertices):
 def register_spatial_tools(mcp, client, config, knowledge=None):
     @mcp.tool(
         name="md_plan_segmented_arc",
-        description="Offline plan for a ring of 4..48 independently sewn panels. Supply panel and optional support as ONE explicit pleated_arc sector each (sweep_deg slightly below 360/count). Set pleats.seam_at_ridge to join along the outer fold. For an unpleated band use kind plain, count 1, relief_mm 0. Returns md_place_surface_sheet inputs and unverified seam candidates in assembly order.",
+        description="Offline plan for a ring of 2..48 independently sewn panels. Supply panel and optional support as ONE explicit pleated_arc sector each (sweep_deg slightly below 360/count). Set pleats.seam_at_ridge to join along the outer fold. For a smooth panel or band use kind plain, count 1, relief_mm 0. Returns md_place_surface_sheet inputs and unverified seam candidates in assembly order.",
     )
     def plan_arc(panel: Wrap, count: int, support: Wrap | None = None, prefix: str = "Arc"):
         try:
@@ -175,6 +193,7 @@ def register_spatial_tools(mcp, client, config, knowledge=None):
                     raise ValueError("Choose a section_y_mm on existing cloth.")
                 points = sample(client, config, inst, rev, source)
             rows, report = draft_sheet(spec, points)
+            rows = trace_grid(spec, rows, report)
             if any(not -50000 < value < 50000 for row in rows for pt in row for value in pt):
                 raise ValueError("Grid outside supported coordinates.")
             # 3D-only drags may not change MD's revision. Match the actual generated coordinates as well.
@@ -232,6 +251,16 @@ def register_spatial_tools(mcp, client, config, knowledge=None):
                 is_mutating=True,
                 timeout_sec=max(90, config.default_timeout_sec),
             )
+            if spec.form == "pleated_arc":
+                review = arc_edge_review(report, result.get("edge_lengths_mm") or [])
+                data["edge_review"] = review
+                if not review["matches_lengths"]:
+                    warnings.append(
+                        "Traced edges differ from the plan or are unavailable. Recheck actual "
+                        "edge IDs, lengths, direction and gathering ratios before joining."
+                    )
+                    if knowledge:
+                        data.update(knowledge.hints(signals=["form:pleated_arc", "seam"]))
             if spec.form == "shoulder_wrap":
                 target = report["shoulder_return_mm"]
                 candidates = [

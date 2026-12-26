@@ -255,6 +255,58 @@ def _ring_segments():
     return panel, band
 
 
+def test_arc_trace_preserves_development_and_maps_mixed_joins():
+    from md_mcp_server.cad.spatial import segmented_arc, trace_grid
+    from md_mcp_server.tools.spatial_tools import arc_edge_review
+
+    _, band = _ring_segments()
+    sector = band.model_copy(
+        update={
+            "pleats": band.pleats.model_copy(
+                update={"cut": "sector", "top_cut_mm": 92.0, "bottom_cut_mm": 140.0}
+            )
+        }
+    )
+    rows, report = draft_sheet(sector)
+    trace = trace_grid(sector, rows, report)
+    assert trace[0][0] == rows[-1][0] and trace[0][-1] == rows[0][0]
+    assert sorted(p for row in trace for p in row) == sorted(p for row in rows for p in row)
+    assert sheet_obj(dict(rows=trace))
+    assert arc_edge_review(report, [92, 100, 140, 100])["matches_lengths"]
+    assert not arc_edge_review(report, [89, 100, 140, 100, 3])["matches_lengths"]
+    support, face = segmented_arc(sector, 12, band)["stages"]
+    assert support["trace_edges"]["bottom"] == 1
+    assert face["trace_edges"] == dict(top=0, start=1, bottom=2, end=3)
+    side, join = face["seam_candidates"][::12]
+    assert (side["edge_a"], side["edge_b"]) == (3, 1)
+    assert (join["edge_a"], join["edge_b"]) == (1, 0)
+
+
+def test_smooth_front_and_back_retain_uv_lengths_and_fold_limit():
+    from md_mcp_server.cad.spatial import segmented_arc
+    from md_mcp_server.tools.spatial_tools import arc_edge_review
+
+    folded, plain = _ring_segments()
+    panel = plain.model_copy(update=dict(azimuth_deg=0, sweep_deg=170))
+    data = segmented_arc(panel, 2)
+    assert [p["spec"]["azimuth_deg"] for p in data["placements"]] == [0, -180]
+    assert len(data["stages"][0]["seam_candidates"]) == 2
+    for placement in data["placements"]:
+        rows, report = draft_sheet(Wrap(**placement["spec"]))
+        assert sheet_obj(dict(rows=rows))
+        assert report["placed_top_mm"] > 500
+        lengths = [100, report["bottom_cut_mm"], 100, report["top_cut_mm"]]
+        assert arc_edge_review(report, lengths)["matches_lengths"]
+        assert not arc_edge_review(report, lengths[:-1])["matches_lengths"]
+        check = arc_edge_review(report, [x * 0.93 for x in lengths])
+        assert not check["matches_lengths"]
+        assert check["actual_over_planned"] == pytest.approx([0.93] * 4)
+    with pytest.raises(ValueError, match="90 degrees"):
+        draft_sheet(folded.model_copy(update=dict(sweep_deg=170)))
+    with pytest.raises(ValueError):
+        segmented_arc(panel, 1)
+
+
 def test_ring_plan_closes_each_stage_in_material_order():
     from md_mcp_server.cad.spatial import segmented_arc
 

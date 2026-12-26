@@ -3,7 +3,7 @@
   "techniques": [
     {
       "id": "volume.gather",
-      "revision": 1,
+      "revision": 2,
       "title": "长边吃入短边",
       "terms": [
         "抽褶",
@@ -21,7 +21,11 @@
         "gathered",
         "ruffle",
         "curtain",
-        "fullness"
+        "fullness",
+        "抽褶下摆",
+        "腰口抽褶",
+        "短裙摆",
+        "peplum"
       ],
       "applies": "承重边长度固定，接合处需要软褶",
       "inputs": [
@@ -33,26 +37,31 @@
       "steps": [
         "先量接收边并按相同分区做对应记号。裁片接合长等于 support_length 乘 fullness。",
         "只需要根部收量时 spread_deg 取零。需下缘再展开时单独加展角。",
-        "有固定带时核对带子承重，跨组件需在空边上声明相同倍率并核对 external_seams。窗帘按轨长除片数后逐片放量。"
+        "有固定带时核对带子承重，跨组件需在空边上声明相同倍率并核对 external_seams。窗帘按轨长除片数后逐片放量。",
+        "接在完整衣身下缘时，分别量前后片空边。腰省切口会把腰口拆为多段，先排除省腿再配段。前后附片应相互合侧缝，各自保持开边。"
       ],
       "check": "对齐中心和两端，检查没有把吃量推到一侧、拉低支撑边或缝住自由边。",
       "fixes": {
         "抽褶不均": "细分接收边，按区段配长。先确认端点，再查粒子间距与布料抗弯。",
-        "腰带下坠": "检查累计布重、支撑围长和松量，逐层释放。"
+        "腰带下坠": "检查累计布重、支撑围长和松量，逐层释放。",
+        "后片穿体": "稳定主体后只调整附片。普通点位无法避开突出截面时，改用分片曲面预排，重查实际上下边号与抽量。"
       },
       "limit": "整边均匀抽缩无法指定峰谷方向或局部褶位。",
       "related": [
         "volume.radial",
         "volume.overlay",
-        "support.elastic"
+        "support.elastic",
+        "volume.preform"
       ],
       "templates": [
         "fullness_panel",
         "curtain"
       ],
+      "default_for": [
+        "curtain"
+      ],
       "signals": [
-        "param:fullness",
-        "param:top_band"
+        "gathered_edge"
       ],
       "tools": [
         "md_build_pattern_template",
@@ -71,7 +80,7 @@
     },
     {
       "id": "volume.radial",
-      "revision": 1,
+      "revision": 3,
       "title": "保留内弧，扩大自由边",
       "terms": [
         "扇形",
@@ -102,18 +111,22 @@
       "steps": [
         "先用窄段验证接合位置。圆心角用弧度时，内半径等于裁片内弧除以圆心角，外半径加落长。",
         "独立 fullness_panel 按实际每段分别给 support_length 和 spread_deg。内口不收褶时 fullness 取 1。整圈用 circle_skirt 时 sweep 为整圆比例。",
-        "前后弧长有差别时分别配长。侧边按落长对应，平接处检查合角，弧线改动后重读接合长度。"
+        "前后弧长有差别时分别配长。侧边按落长对应，平接处检查合角，弧线改动后重读接合长度。",
+        "一片围一圈时 close_sides=1 可闭合等长侧缝及配套带片。多片共同围合时每片保持开放，按相邻片接缝。",
+        "平面排布侵入已稳定的支撑时，可改用三维独立扇形片。按每片接边实长和落长展开，外弧增量等于落长乘展角弧度。按实测截面分别设半径和初始放量。空间扫角决定起始位置，区别于裁片展角。",
+        "检查每片 trace_edges 和 edge_review。出现额外短边时停下重排，不跳过短边。四边同比例偏差时，先修正初排弧长和展开空间，再复量，避免强缝或擅改抽量。"
       ],
       "check": "核对过渡圈活动余量、外摆均匀度和斜裁下垂。",
       "fixes": {
         "下摆不够开": "保持支撑弧不变，先调展开角或落长。",
-        "接缝出现尖角": "展开后修顺两片相遇处，再核对弧长与切线。"
+        "接缝出现尖角": "展开后修顺两片相遇处，再核对弧长与切线。梯形侧缝长于中线时改试等径扇形。"
       },
       "limit": "窄段下接扇片时还要单独缝接。圆弧规模受模板范围和材料方向限制。",
       "related": [
         "volume.wave",
         "volume.gather",
-        "shaping.seat"
+        "shaping.seat",
+        "assembly.cuff"
       ],
       "templates": [
         "circle_skirt",
@@ -271,8 +284,8 @@
     },
     {
       "id": "volume.return",
-      "revision": 1,
-      "title": "短内衬托起外层回口",
+      "revision": 2,
+      "title": "短内衬或独立带控制回口",
       "terms": [
         "南瓜",
         "泡泡袖",
@@ -298,7 +311,8 @@
       "steps": [
         "先定回口高度和通过尺寸。短内衬或独立带控制支撑，外片略长并适当增加围度。",
         "内片稳定后在外侧加长片，将自由端引向内层，同向下摆对齐同侧起点。",
-        "若只需缩短周长，可选 return_length 与 return_height 或成品弹性。"
+        "若只需缩短周长，可选 return_length 与 return_height 或成品弹性。",
+        "环形接长时先验证主体和附片的外接边，保留自由端试算。再加 Return，按可通过尺寸和带高单独检查，不把上口抽量照搬到下口。"
       ],
       "check": "底视图检查翻向和内侧堆积，撤支撑后观察回口高度。",
       "fixes": {
@@ -309,14 +323,14 @@
       "related": [
         "volume.gather",
         "support.elastic",
-        "assembly.cuff"
+        "assembly.cuff",
+        "assembly.extension"
       ],
       "templates": [
         "fullness_panel"
       ],
       "signals": [
-        "param:return_length",
-        "param:return_height"
+        "param:return_length"
       ],
       "tools": [
         "md_build_pattern_template",
@@ -534,7 +548,7 @@
     },
     {
       "id": "volume.preform",
-      "revision": 1,
+      "revision": 2,
       "title": "曲面预折与分片闭环",
       "terms": [
         "分片",
@@ -547,7 +561,13 @@
         "闭环",
         "pleated arc",
         "segmented arc",
-        "ridge"
+        "ridge",
+        "两片围合",
+        "绕腰",
+        "双片闭环",
+        "half wrap",
+        "半环",
+        "弧形附片"
       ],
       "applies": "沿轴放置起伏面或让外棱与接缝对齐",
       "inputs": [
@@ -560,17 +580,21 @@
       "steps": [
         "连续面用 pleated_arc，固定端起伏用 top_scale，沿长度展开区间用 release_fraction。",
         "分片用 md_plan_segmented_arc 规划每片中心角、接缝和对应支撑片。seam_at_ridge 将片边移到外棱。",
-        "比较上下裁长与实际网格压缩，宽差大时对照扇形展开。导入后重新识别弧边分段。"
+        "比较上下裁长与实际网格压缩，宽差大时对照扇形展开。导入后重新识别弧边分段。",
+        "光滑围合可用两片 plain，每片 count=1 且 relief_mm=0。按最宽截面预留净空，两片开角各略小于半圈。将实际排布弧长与目标裁长分别核对，避免局部预拉伸。"
       ],
       "check": "看闭合处峰谷衔接和上沿高差，检查最凹处净空及撤固化后的稳定性。",
       "fixes": {
-        "后摆下坠": "比较各片侧边实际长度与支撑位置，检查梯形宽差及片边相位。"
+        "后摆下坠": "比较各片侧边实际长度与支撑位置，检查梯形宽差及片边相位。",
+        "接合长变化": "查看 edge_review 和宿主实测边。若整体缩放，先调整排布半径、深宽比和下缘扩量，使上下排布弧长接近各自裁长。按实际接合长重算倍率，避免套用平面边号。"
       },
       "limit": "几何预折不写入原生折角。release_fraction 是空间比例。整圈方案不适合倾斜轴或直轨。",
       "related": [
         "volume.pleat",
         "support.surface",
-        "inspection.crossing"
+        "inspection.crossing",
+        "volume.gather",
+        "assembly.join"
       ],
       "templates": [],
       "signals": [

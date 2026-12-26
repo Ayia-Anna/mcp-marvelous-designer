@@ -8,24 +8,17 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import Field, StringConstraints
 
 from ..cad.blocks import CATALOG, generate
 from ..cad.tension import Grip, Pull, Scale, schedule
 from ..cad.wardrobe import Layer, plan
+from .structure import Combination, Component, Entry, Key, Record, Style, Text, resolve
 
-Key = Annotated[
-    str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$", max_length=80)
-]
-Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 _SOURCE = re.compile(
     r"(?i)://|www\.|[a-z]:[\\/]|[/\\]{2}|(?:^|\s)[/~\\]|[\w-]+\.(?:md|zprj|zpac|avt|mp4|srt|png|jpg|pdf)\b|"
     r"\b(?=[a-z0-9]{11,}\b)(?=[a-z0-9]*\d)[a-z][a-z0-9]+\b|\d{1,2}:\d{2}|[\w.-]+@[\w.-]+|教程|来源|第.{1,4}集"
 )
-
-
-class Record(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
 
 
 class Part(Record):
@@ -41,15 +34,10 @@ class Tension(Record):
     max_delta_pct: int = 10
 
 
-class Technique(Record):
-    id: Key
-    revision: int = Field(ge=1)
-    title: Text
-    terms: list[Text] = Field(min_length=1)
-    applies: Text
+class Technique(Entry):
+    kind = "technique"
     inputs: list[Text]
     steps: list[Text] = Field(min_length=1)
-    check: Text
     fixes: dict[Text, Text] = Field(min_length=1)
     limit: Text
     related: list[Key] = Field(default_factory=list)
@@ -140,13 +128,13 @@ class Technique(Record):
         elif self.stage_layers is not None:
             raise ValueError("Missing layers")
 
-    def summary(self):
-        return dict(id=self.id, revision=self.revision, title=self.title, applies=self.applies)
-
 
 class Pack(Record):
     schema_version: int = Field(ge=1, le=1)
-    techniques: list[Technique] = Field(min_length=1, max_length=256)
+    techniques: list[Technique] = Field(default_factory=list, max_length=256)
+    components: list[Component] = Field(default_factory=list, max_length=256)
+    combinations: list[Combination] = Field(default_factory=list, max_length=256)
+    styles: list[Style] = Field(default_factory=list, max_length=256)
 
 
 def _no_duplicates(pairs):
@@ -164,7 +152,11 @@ def _read(resource):
     data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_no_duplicates)
     if _SOURCE.search(json.dumps(data, ensure_ascii=False)):
         raise ValueError("Unexpected source metadata")
-    return Pack.model_validate(data).techniques
+    pack = Pack.model_validate(data)
+    entries = pack.techniques + pack.components + pack.combinations + pack.styles
+    if not entries:
+        raise ValueError("Empty pack")
+    return entries
 
 
 def _normalize(s):
@@ -186,22 +178,124 @@ class Knowledge:
         self.by_id = {}
         self.fallback = False
         self.index = {}
+        self.templates = {}
+        self.parents = {}
         for item in entries:
             if item.id in self.by_id:
                 raise ValueError("Conflicting technique IDs")
             self.by_id[item.id] = item
-            terms = [item.title, item.id, *item.terms, *item.fixes, *item.signals, *item.templates]
-            self.index[item.id] = sorted({_normalize(t) for t in terms} - {""})
+            self.parents[item.id] = set()
+        self.techniques = {k: v for k, v in self.by_id.items() if isinstance(v, Technique)}
         self.orders = {
-            item.id: item.validate_links(self.by_id.keys()) for item in self.by_id.values()
+            item.id: item.validate_links(self.techniques.keys())
+            for item in self.techniques.values()
         }
+        self.categories = sorted({s.category for s in self.by_id.values() if isinstance(s, Style)})
+        for kind in (Technique, Component, Combination, Style):
+            for item in self.by_id.values():
+                if isinstance(item, kind):
+                    self._index(item)
+
+    def _link(self, item, keys, kind):
+        if len(keys) != len(set(keys)):
+            raise ValueError("Repeated construction reference.")
+        for key in keys:
+            if not isinstance(self.by_id.get(key), kind):
+                raise ValueError(f"Invalid {kind.kind} reference in {item.id}.")
+            self.parents[key].add(item.id)
+
+    def _index(self, item):
+        terms = [item.title, item.id, *item.terms]
+        if isinstance(item, Technique):
+            terms.extend([*item.fixes, *item.signals, *item.templates])
+            templates = item.templates
+        elif isinstance(item, Component):
+            self._link(item, item.techniques, Technique)
+            templates = item.templates
+            if set(templates) - CATALOG.keys():
+                raise ValueError("Unknown component template.")
+        elif isinstance(item, Combination):
+            self._link(item, item.components, Component)
+            self._link(item, item.techniques, Technique)
+            if item.layer_recipe and item.layer_recipe not in item.techniques:
+                raise ValueError("Missing linked layer recipe.")
+            layers = (
+                self.techniques[item.layer_recipe].layers
+                if item.layer_recipe
+                else item.layers.values()
+            )
+            templates = sorted({layer.component for layer in layers or []})
+            covered = set().union(*(self.templates[k] for k in item.components))
+            if set(templates) - covered:
+                raise ValueError(f"Missing component in {item.id}.")
+            self.construction(item.id)
+        else:
+            self._link(item, [item.combination], Combination)
+            templates = self.templates[item.combination]
+            terms.append(item.category)
+            self.construction(item.id)
+        self.templates[item.id] = templates
+        self.index[item.id] = sorted({_normalize(t) for t in terms} - {""})
+
+    def construction(self, key, body=None, parameters=None, prefix="Draft", require_body=False):
+        item = self.by_id.get(key)
+        style = item if isinstance(item, Style) else None
+        recipe = self.by_id[style.combination] if style else item
+        if not isinstance(recipe, Combination):
+            raise ValueError("Use a combination or style ID.")
+        values = dict(style.parameters) if style else {}
+        for alias, params in (parameters or {}).items():
+            values[alias] = values.get(alias, {}) | params
+        result = resolve(recipe, self.by_id, body or {}, values, prefix, require_body)
+        ids = self._technique_ids(recipe)
+        checks = {k: self.by_id[k].check for k in [*recipe.components, recipe.id, key]}
+        review_ids = [
+            k
+            for k in ("inspection.crossing", "inspection.views", "support.release")
+            if k in self.techniques
+        ]
+        return dict(
+            **result,
+            id=key,
+            combination=recipe.id,
+            components=recipe.components,
+            techniques=ids,
+            procedure_steps=recipe.steps,
+            checks=checks,
+            review=dict(
+                before_settle=["md_capture_views", "md_check_surface_crossings"],
+                after_release=["md_capture_views", "md_check_surface_crossings"],
+                ids=review_ids,
+                on_intersection="Locate crossings in all views. Verify actual clearance, not just anchor readback. Reposition only new pieces. Never reset settled layers.",
+            ),
+            limit=recipe.limit,
+        )
+
+    def _technique_ids(self, recipe):
+        return list(
+            dict.fromkeys(
+                [
+                    *recipe.techniques,
+                    *(t for k in recipe.components for t in self.by_id[k].techniques),
+                ]
+            )
+        )
 
     @classmethod
     def load(cls):
         base = files(__package__)
         entries = [
             entry
-            for name in ("assembly", "shaping", "volume", "support", "inspection")
+            for name in (
+                "assembly",
+                "shaping",
+                "volume",
+                "support",
+                "inspection",
+                "components",
+                "combinations",
+                "styles",
+            )
             for entry in _read(base.joinpath(name + ".json"))
         ]
         builtins = cls(entries)
@@ -219,7 +313,9 @@ class Knowledge:
                     raise ValueError("Invalid pack path")
                 for item in _read(path):
                     old = builtins.by_id.get(item.id)
-                    if item.id in patches or (old and item.revision <= old.revision):
+                    if item.id in patches or (
+                        old and (item.kind != old.kind or item.revision <= old.revision)
+                    ):
                         raise ValueError("Ambiguous or stale replacement")
                     patches[item.id] = item
             if not patches:
@@ -230,7 +326,9 @@ class Knowledge:
             builtins.fallback = True
             return builtins
 
-    def search(self, query, template, topic, limit, offset):
+    def search(self, query, template, topic, limit, offset, kind="", category=""):
+        if kind not in ("", "technique", "component", "combination", "style"):
+            raise ValueError("Use technique, component, combination or style.")
         q = _normalize(query)
         if query and not q:
             raise ValueError("Use a construction term, symptom or component name.")
@@ -239,7 +337,11 @@ class Knowledge:
             raise ValueError("Unknown template. See md_list_pattern_templates.")
         hits = []
         for key, item in self.by_id.items():
-            if parts and not parts.intersection(item.templates):
+            if (kind and item.kind != kind) or (
+                category and getattr(item, "category", None) != category
+            ):
+                continue
+            if parts and not parts.intersection(self.templates[key]):
                 continue
             if topic and key.split(".")[0] != topic:
                 continue
@@ -255,6 +357,7 @@ class Knowledge:
         hits.sort()
         end = offset + limit
         return dict(
+            categories=self.categories,
             topics=sorted({k.split(".")[0] for k in self.by_id}),
             total=len(hits),
             results=[h[2] for h in hits[offset:end]],
@@ -277,12 +380,28 @@ class Knowledge:
                     "layers",
                     "tension",
                     "stage_layers",
+                    "joins",
+                    "dimensions",
+                    "settle_together",
                 }
             )
-            if call := item.next_call():
-                detail["example_call"] = call
-            if self.orders[key]:
-                detail["example_stage_order"] = self.orders[key]
+            detail.update(
+                kind=item.kind, templates=self.templates[key], used_by=sorted(self.parents[key])
+            )
+            if isinstance(item, Technique):
+                if call := item.next_call():
+                    detail["example_call"] = call
+                if self.orders[key]:
+                    detail["example_stage_order"] = self.orders[key]
+            elif isinstance(item, (Style, Combination)):
+                recipe = self.by_id[item.combination] if isinstance(item, Style) else item
+                detail.update(
+                    components=recipe.components,
+                    techniques=self._technique_ids(recipe),
+                    steps=recipe.steps,
+                    limit=recipe.limit,
+                    example_call=dict(tool="md_plan_construction", arguments=dict(id=key)),
+                )
             result.append(detail)
         return dict(
             guides=result,
@@ -296,6 +415,10 @@ class Knowledge:
             component, _, key = field.rpartition(".")
             if component and component not in template.split("+"):
                 continue
+            if key == "fullness" and value > 1:
+                signals.add("gathered_edge")
+            if not value:
+                continue
             signals.add("param:" + key)
             if isinstance(value, str):
                 signals.add("value:" + value)
@@ -305,7 +428,7 @@ class Knowledge:
         parts = set(template.split("+")) if template else set()
         signals = set(signals)
         ranked = []
-        for item in self.by_id.values():
+        for item in self.techniques.values():
             matched = signals.intersection(item.signals)
             defaults = (
                 item.default_for if draft and item.default_for is not None else item.templates
@@ -315,9 +438,18 @@ class Knowledge:
                 ranked.append((-len(matched), not primary, item.id, item))
         if not ranked:
             return {}
-        selected = [item for *_, item in sorted(ranked)[:5]]
+        selected = [item for *_, item in sorted(ranked)[:6]]
+        links = list(
+            dict.fromkeys(
+                k
+                for i in selected
+                for k in sorted(self.parents[i.id])
+                if not parts or parts.intersection(self.templates[k])
+            )
+        )
         return dict(
             knowledge=dict(
+                related_structures=links[:6],
                 tool="md_get_construction_guide",
                 ids=[item.id for item in selected],
                 checks={item.id: item.check for item in selected},

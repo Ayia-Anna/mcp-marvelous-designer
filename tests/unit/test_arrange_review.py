@@ -28,6 +28,22 @@ def test_sparse_indices_do_not_determine_sides():
     )
 
 
+def test_alternative_levels_never_cross_sides_or_replace_overrides():
+    draft = generate("sleeve", arrangement_points={"SleeveL": "Arm_Outside_1_R"})
+    points = [
+        "Arm_Outside_1_L",
+        "Arm_Outside_3_L",
+        "Arm_Outside_3_L",
+        "Arm_Outside_1_R",
+        "Arm_Outside_2_R",
+        "Arm_Outside_5_L",
+        "Arm_Inside_2_L",
+    ]
+    plan = plan_arrangement(draft, points, 1)
+    assert plan["assignments"]["SleeveR"] == "Arm_Outside_1_L"
+    assert plan["alternative_points"] == {"SleeveR": ["Arm_Outside_5_L"]}
+
+
 def test_custom_rig_and_override():
     d = generate("top", arrangement_points={"CollarBack": "P-904"})
     p = plan_arrangement(

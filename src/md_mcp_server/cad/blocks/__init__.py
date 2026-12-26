@@ -190,13 +190,16 @@ CATALOG = {
         "drape",
     ),
     "fullness_panel": Template(
-        "Open panel with measured gathering, optional radial flare, unequal drops, open-fold guides and return band",
+        "Panel with measured gathering, radial flare, optional side closure, open-fold guides and return band",
         dict(
             support_length=Field(400, 20, 15000, "Finished support edge, one panel"),
             length=Field(360, 20, 6000, "Drop at the left edge"),
             fullness=Field(1, 1, 4, "Cut top / finished support", "ratio"),
             spread_deg=Field(0, 0, 180, "Sector angle per panel, zero for straight", "degrees"),
             extra_drop=Field(0, 0, 3000, "Additional drop at right edge"),
+            close_sides=Field(
+                0, 0, 1, "Join equal side edges into a loop, including any bands", "count"
+            ),
             guide_count=Field(0, 0, 60, "Alternating open fold guides", "count"),
             top_band=Field(0, 0, 300, "Separate support band height, zero for external support"),
             return_length=Field(0, 0, 15000, "Lower restraining band length, zero for free hem"),

@@ -71,7 +71,7 @@ async def test_guides_and_examples_are_callable(server, index):
     for name in ("md_search_knowledge", "md_get_construction_guide"):
         assert tools[name].annotations.read_only_hint
         assert not tools[name].annotations.open_world_hint
-    for key in index.by_id:
+    for key in index.techniques:
         reply = await mcp.call_tool("md_get_construction_guide", {"ids": [key]})
         assert not reply.is_error
         entry = reply.structured_content["guides"][0]
@@ -87,6 +87,8 @@ async def test_guides_and_examples_are_callable(server, index):
         result = await mcp.call_tool(call["tool"], args)
         assert not result.is_error, (key, result.content[0].text)
         if key == "assembly.mount":
+            layers = [s["request"]["layers"] for s in result.structured_content["steps"]]
+            assert layers[0]["FallFront"] > layers[1]["Cover"] > layers[1]["Drop"]
             support = result.structured_content["steps"][0]["assembly"]
             assert "CollarFront" in support[-2]["roles"]
             assert "FallFront" in support[-1]["roles"]
@@ -131,6 +133,36 @@ async def test_hints_depend_on_actual_parameters(server):
     client.call.assert_not_called()
 
 
+async def test_distinguish_paired_extensions_from_gathers_and_overlays(server, index):
+    mcp, _ = server
+    args = index.by_id["assembly.extension"].next_call()["arguments"]
+    layers = args["layers"]
+    for panel in layers[1:]:
+        panel["parameters"].update(fullness=1, return_length=0, spread_deg=70)
+        panel["attachments"][0]["fullness"] = 1
+    r = await mcp.call_tool("md_plan_layers", args)
+    assert not r.is_error
+    for step in r.structured_content["steps"][1:]:
+        ids = set(step["knowledge"]["ids"])
+        assert {"assembly.extension", "assembly.cuff", "volume.radial"} <= ids
+        assert not {"volume.overlay", "volume.return", "volume.gather"} & ids
+    layers[0]["role_layers"] = {"Missing": 1}
+    assert (await mcp.call_tool("md_plan_layers", args)).is_error
+
+
+async def test_explicit_overlap_and_gather_strength(server):
+    mcp, _ = server
+    panel = dict(
+        component="fullness_panel",
+        parameters=dict(fullness=1.4, spread_deg=0),
+        overlap_zones=["waist"],
+    )
+    r = await mcp.call_tool("md_plan_layers", {"layers": [panel, panel]})
+    ids = r.structured_content["steps"][0]["knowledge"]["ids"]
+    assert "volume.overlay" in ids and "volume.gather" in ids
+    assert "volume.radial" not in ids
+
+
 async def test_review_and_crossing_signals_are_read_only(server, monkeypatch):
     mcp, client = server
     client.resolve_instance = Mock(return_value=SimpleNamespace(instance_id="rig"))
@@ -153,6 +185,7 @@ async def test_toolset_and_invalid_arguments(tmp_path):
         assert {t.name for t in await mcp.list_tools()} == {
             "md_search_knowledge",
             "md_get_construction_guide",
+            "md_plan_construction",
         }
         for args in (dict(limit=13), dict(offset=-1), dict(query="..."), dict(template="unknown")):
             assert (await mcp.call_tool("md_search_knowledge", args)).is_error
@@ -170,7 +203,9 @@ def write_pack(path, *records):
 def test_update_rejects_missing_support_or_wrong_stage_count(index, tmp_path, monkeypatch, order):
     monkeypatch.setenv("MD_MCP_KNOWLEDGE_DIR", str(tmp_path))
     entry = index.by_id["assembly.mount"].model_dump()
-    write_pack(tmp_path / "update.json", dict(entry, revision=2, stage_layers=order))
+    write_pack(
+        tmp_path / "update.json", dict(entry, revision=entry["revision"] + 1, stage_layers=order)
+    )
     assert Knowledge.load().fallback
 
 
