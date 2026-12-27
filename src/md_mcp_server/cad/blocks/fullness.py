@@ -2,6 +2,7 @@
 
 from math import cos, radians, sin
 
+from .channels import add_return
 from .draft import Draft, Piece
 from .home import rectangle
 
@@ -11,6 +12,11 @@ def panel(d: Draft, m: dict) -> None:
     width = base * m["fullness"]
     angle = radians(m["spread_deg"])
     extra, n = m["extra_drop"], m["guide_count"]
+    turn = m.get("hem_turn", 0)
+    if turn and (angle or extra or n or m["return_length"] or turn + 6 >= length):
+        raise ValueError(
+            "hem_turn needs a straight, level panel without pleat guides or a return band. Check length."
+        )
     if m["close_sides"] and extra:
         raise ValueError("Closing a loop requires equal side lengths. Use extra_drop=0.")
     if 0 < m["top_band"] < 8:
@@ -33,13 +39,16 @@ def panel(d: Draft, m: dict) -> None:
 
     spans = 32 if angle or extra else 1
     knots = [i / spans for i in range(spans + 1)]
-    outer = [at(t, depth(t)) for t in knots]
+    outer = [at(t, depth(t) + turn) for t in knots]
     inner = [at(t, 0) for t in (knots if angle else [0, 1])]
     piece = Piece("Panel", outer[0])
     piece.edge("bottom", *outer[1:])
     piece.edge("right", inner[-1])
     piece.edge("top", *inner[-2::-1])
     piece.edge("left", piece.start)
+    if turn:
+        add_return(d, piece, width, turn, -turn)
+        d.metrics["cut_drop"] = length + turn
     for i in range(1, n + 1):
         t = i / (n + 1)
         label = "ridge" if i % 2 else "valley"

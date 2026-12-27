@@ -508,8 +508,10 @@ async def test_standard_views_use_per_angle_api_and_private_folders(mock_md_env,
             },
         )
         assert not result.is_error, result.content
-        assert calls == [(i, 0, 1024, 1024, [True] if arity == 6 else []) for i in (6, 2)]
+        assert calls == [(i, 0, 1024, 1024, [True] if arity == 6 else []) for i in (6, 2, 6)]
+        assert result.structured_content["refreshed_view"] == "left"
         meta = result.structured_content["contact_sheet_3d"]
+        assert meta["views"] == ["front", "left"]
         assert meta["all_views_distinct"] and meta["width"] == 256
         assert not host.restored_viewpoints
         assert not list(bridge.runtime_dir.glob("capture_*"))

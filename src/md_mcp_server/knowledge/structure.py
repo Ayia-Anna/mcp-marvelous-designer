@@ -255,7 +255,14 @@ def _surface_cut(step):
         or not params.get("length")
         or any(
             params.get(k)
-            for k in ("top_band", "return_length", "guide_count", "close_sides", "extra_drop")
+            for k in (
+                "top_band",
+                "return_length",
+                "guide_count",
+                "close_sides",
+                "extra_drop",
+                "hem_turn",
+            )
         )
     ):
         return None

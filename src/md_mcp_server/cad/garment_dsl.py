@@ -29,6 +29,7 @@ from .seam_solver import (
 )
 
 MAX_PATTERNS_PER_BATCH = 64
+_INTERNAL_BOUNDS_TOLERANCE_MM = 0.5
 
 
 class GarmentDSLCompileError(ValueError):
@@ -43,12 +44,22 @@ class CompiledGarmentBatch:
     blueprint_patterns: list[BlueprintPattern] = field(default_factory=list)
 
 
-def validate_internal_shapes(shapes: Any) -> None:
+def validate_internal_shapes(
+    shapes: Any, *, geometry: ValidatedPatternGeometry | None = None, pattern_name: str = ""
+) -> None:
     if shapes is None:
         return
     if not isinstance(shapes, list):
         raise GarmentDSLCompileError("internal_shapes must be a list.")
-    for shape in shapes:
+    # The bridge receives absolute internal coordinates. Only the host contour
+    # is shifted by offset_2d_mm. Reject disjoint boxes, not partial overhangs.
+    if geometry is not None and shapes:
+        xs = [v.x for v in geometry.normalized_vertices]
+        ys = [v.y for v in geometry.normalized_vertices]
+        margin = _INTERNAL_BOUNDS_TOLERANCE_MM
+        left, right = min(xs) - margin, max(xs) + margin
+        bottom, top = min(ys) - margin, max(ys) + margin
+    for index, shape in enumerate(shapes):
         if not isinstance(shape, dict) or type(shape.get("closed", True)) is not bool:
             raise GarmentDSLCompileError(
                 "Each internal shape needs points and an optional boolean closed flag."
@@ -56,7 +67,18 @@ def validate_internal_shapes(shapes: Any) -> None:
         pts = shape.get("points")
         if not isinstance(pts, list) or len(pts) > MAX_VERTICES_PER_PATTERN:
             raise GarmentDSLCompileError("Invalid internal shape points.")
-        parse_raw_vertices(pts, minimum=3 if shape.get("closed", True) else 2)
+        vertices = parse_raw_vertices(pts, minimum=3 if shape.get("closed", True) else 2)
+        if geometry is not None and (
+            all(v.x < left for v in vertices)
+            or all(v.x > right for v in vertices)
+            or all(v.y < bottom for v in vertices)
+            or all(v.y > top for v in vertices)
+        ):
+            raise GarmentDSLCompileError(
+                f"Pattern '{pattern_name}' internal_shapes[{index}] lies entirely outside "
+                "its 2D bounds. Internal points use absolute 2D coordinates in mm. "
+                "When changing offset_2d_mm, translate them by the same delta."
+            )
 
 
 def apply_straight_edge_splits(
@@ -256,7 +278,6 @@ def compile_garment_batch(
                 f"Pattern name '{name}' already exists in active Marvelous Designer scene."
             )
 
-        validate_internal_shapes(p_item.get("internal_shapes"))
         if p_item.get("arrangement") is not None:
             try:
                 validate_binding(p_item["arrangement"])
@@ -301,6 +322,7 @@ def compile_garment_batch(
             geom = validate_and_normalize_pattern(shifted_pts, normalize_winding=normalize_winding)
         except GeometryValidationError as exc:
             raise GarmentDSLCompileError(f"Pattern '{name}' ({ref}): {exc}") from exc
+        validate_internal_shapes(p_item.get("internal_shapes"), geometry=geom, pattern_name=name)
 
         fab_ref = p_item.get("fabric_ref")
         if fab_ref is not None and str(fab_ref) not in fabric_refs:

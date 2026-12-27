@@ -155,13 +155,29 @@ def _seam_candidate(join, names, indices, edges):
     return candidate
 
 
-def bind_candidates(draft, guide_angles=None):
-    """Resolve labels only after each contour and guide list is final."""
+def _candidate_maps(draft):
     names = {p["ref"]: p["name"] for p in draft["patterns"]}
     indices = {
         role: {label: i for i, label in enumerate(labels)}
         for role, labels in draft["guide_labels"].items()
     }
+    return names, indices, draft["edge_ids"]
+
+
+def _bind_joins(plan, maps):
+    for join in plan["pending_joins"]:
+        join["seam_candidate"] = _seam_candidate(join, *maps)
+
+
+def bind_channel_candidates(draft):
+    """Resolve casing and turnback joins without sewing or altering fold angles."""
+    _bind_joins(draft["channel_plan"], _candidate_maps(draft))
+
+
+def bind_candidates(draft, guide_angles=None):
+    """Resolve labels only after each contour and guide list is final."""
+    maps = _candidate_maps(draft)
+    names, indices, _ = maps
     angles = dict(guide_angles or {})
     for role, plan in draft["pleat_plans"].items():
         if plan["waist_finish"] != "triplet":
@@ -169,8 +185,7 @@ def bind_candidates(draft, guide_angles=None):
         if fold := plan["band_fold"]:
             angles[plan["waist_partner"]] = {fold["guide"]: fold["angle_deg"]}
         angles[role] = plan["suggested_angles_deg"]
-        for join in plan["pending_joins"]:
-            join["seam_candidate"] = _seam_candidate(join, names, indices, draft["edge_ids"])
+        _bind_joins(plan, maps)
     if angles:
         draft["fold_edit_candidates"] = [
             dict(

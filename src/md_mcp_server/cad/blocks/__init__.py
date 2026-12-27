@@ -5,7 +5,20 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import drape, fullness, home, lower, neckline, pleats, shaping, styles, triplets, upper
+from . import (
+    channels,
+    drape,
+    fullness,
+    home,
+    lower,
+    neckline,
+    pleats,
+    raglan,
+    shaping,
+    styles,
+    triplets,
+    upper,
+)
 from .draft import Draft
 
 
@@ -252,6 +265,28 @@ STRIP = dict(
 )
 
 CATALOG = {
+    "gathered_raglan": garment(
+        "Wide gathered opening shared across a bodice and raglan sleeves. Elastic and optional casing attachments need separate readback and finishing.",
+        "chest waist upper_arm bodice_length armhole_depth chest_ease waist_ease arm_ease "
+        "body_fullness sleeve_fullness neck_drop raglan_inset underarm_length cuff_depth "
+        "channel_width waist_depth edge_allowance turn_depth casings",
+        raglan.shell,
+        body_fullness=Field(1.45, 1, 3, "Cut circumference / eased chest", "ratio"),
+        sleeve_fullness=Field(1.55, 1, 3, "Cut circumference / eased upper arm", "ratio"),
+        neck_drop=Field(85, 0, 500, "Vertical drop from neck root to free opening"),
+        raglan_inset=Field(70, 10, 400, "Horizontal run of each diagonal underarm join"),
+        underarm_length=Field(155, 35, 1450, "Underarm to finished sleeve edge"),
+        cuff_depth=Field(38, 8, 420, "Finished sleeve edge to gathering line"),
+        channel_width=Field(12, 5, 80, "Distance between each pair of channel seams"),
+        waist_depth=Field(
+            74, 12, 460, "Distance above waist seam to lower row of upper waist casing"
+        ),
+        edge_allowance=Field(16, 4, 150, "Free ruffle above the first opening line"),
+        turn_depth=Field(12, 0, 80, "Extra sleeve return. Zero disables turnback"),
+        casings=Field(
+            0, 0, 1, "Add independent channel strips. Verify then attach to internal lines", "count"
+        ),
+    ),
     "pleat_grid": Template(
         "Free rectangular panel with three equal segments per repeat. Default plain grid for native Pleats Fold and Pleats Sewing. grid_mode=triplet adds directed returns, optional root locks and trims.",
         dict(
@@ -280,6 +315,9 @@ CATALOG = {
             top_band=Field(0, 0, 300, "Separate support band height, zero for external support"),
             return_length=Field(0, 0, 15000, "Lower restraining band length, zero for free hem"),
             return_height=Field(24, 8, 300, "Lower band height"),
+            hem_turn=Field(
+                0, 0, 150, "Extra hem return on a straight panel. Zero disables turnback"
+            ),
         ),
         (fullness.panel,),
         "drape",
@@ -642,6 +680,12 @@ def generate(
     for build in spec.builders:
         build(d, values)
     result = d.lower(prefix)
+    if template == "gathered_raglan":
+        result["channel_plan"] = raglan.channel_plan(d)
+    if template == "fullness_panel" and values["hem_turn"]:
+        result["channel_plan"] = channels.return_plan("Panel", "bottom")
+    if "channel_plan" in result:
+        triplets.bind_channel_candidates(result)
     if result["pleat_plans"] or d.guide_angles:
         triplets.bind_candidates(result, d.guide_angles)
     roles = set(d.pieces)

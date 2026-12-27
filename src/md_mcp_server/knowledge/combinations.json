@@ -492,6 +492,159 @@
       }
     },
     {
+      "id": "combine.gathered_waist",
+      "revision": 2,
+      "title": "插肩收口上身与前后抽褶接片",
+      "terms": [
+        "插肩接摆",
+        "宽领抽褶",
+        "松紧腰接摆",
+        "抽褶腰",
+        "高腰抽褶",
+        "插肩连衣裙",
+        "gathered waist",
+        "shirred waist",
+        "raglan dress",
+        "gathered bodice"
+      ],
+      "applies": "袖片参与上缘承重，身片通过分区松紧维持轮廓。下接片按前后展开边分别放量，可改成短接摆。",
+      "components": [
+        "component.raglan",
+        "component.channel",
+        "component.gather"
+      ],
+      "techniques": [
+        "assembly.raglan",
+        "support.channel",
+        "assembly.join",
+        "assembly.sequence",
+        "volume.gather",
+        "assembly.cuff",
+        "support.elastic",
+        "inspection.crossing",
+        "inspection.views"
+      ],
+      "steps": [
+        "量胸腰、衣长、袖窿深和上臂围。无定位点时可用 md_fit_darts 的 measure 辅助取单个直立躯干的净量，检查朝向和截面，补测 upper_arm。只传核实的 body 尺寸，设计抽褶不套用省道纠错。另量开口沿肩臂的实际路径和臀部通过尺寸。",
+        "预览 shell，核对 body_fullness 与 sleeve_fullness。将前后身与两袖作为一组，完成四条斜接缝、身侧和袖底。按四视图核实净空，保持领圈有支撑，避免上口尚未稳定就加下片重量。",
+        "无排布点或需要同批设置折边与松紧时，按 support.native 初排，再按 assembly.native 核实名义属性、预览并写入新副本。先复核四片承力组和袖口。若已预排下接片，先暂稳下接片，上缘站稳后才逐组放开。",
+        "按 channel_plan 和二维实线核对所选贴条、袖端翻边与候选缝。分开规划领圈、左右袖口、腰部。领圈先试收，再根据实际位置试收袖口和上腰。保留所需收口，临时约束单独记录。",
+        "前后接片各以 shell 的 flat_half_waist 作 support_length，再分别用 fullness 增加裁长。waist_target 是整圈收口参考值。前腰接前片 top，后腰接后片 top，每段一次。前右接后左、前左接后右。带片下缘若标 shared_support，先核对共边能力和实际缝组，避免重复或抢占接摆边。闭合后前后片共同释放。",
+        "下腰 join_upper 与接摆缝分别核量。按实际受力弧重查是否还需要轮廓边收缩。下摆若加翻边，确认折回方向和同侧端点，再按读回补缝。恢复临时状态，续算并复查领圈、抬臂、后臀覆盖和自由边。"
+      ],
+      "check": "前后片根部吃量分布均匀，腰边未重复缝合。两段下摆连续，上缘不被裙重拖下，解除辅助后无穿插。",
+      "limit": "计划只列出外接缝与待核实步骤。跨组件缝、内部线回缝、弹性和贴条需分别核实处理。模板不自动确定肩臂支撑弧、松紧程度、臀部净空或穿脱开口。",
+      "layers": {
+        "shell": {
+          "component": "gathered_raglan",
+          "placement": "manual",
+          "drape": "soft"
+        },
+        "front": {
+          "component": "fullness_panel",
+          "placement": "attached",
+          "drape": "soft",
+          "parameters": {
+            "length": 570,
+            "fullness": 1.3
+          }
+        },
+        "back": {
+          "component": "fullness_panel",
+          "placement": "attached",
+          "drape": "soft",
+          "parameters": {
+            "length": 570,
+            "fullness": 1.3
+          }
+        }
+      },
+      "dimensions": {
+        "front.support_length": {
+          "from_block": "shell",
+          "measurement": "flat_half_waist"
+        },
+        "back.support_length": {
+          "from_block": "shell",
+          "measurement": "flat_half_waist"
+        }
+      },
+      "joins": [
+        {
+          "support": "shell.Front.waist",
+          "attach": "front.Panel.top"
+        },
+        {
+          "support": "shell.Back.waist",
+          "attach": "back.Panel.top"
+        },
+        {
+          "support": "front.Panel.right",
+          "attach": "back.Panel.left"
+        },
+        {
+          "support": "front.Panel.left",
+          "attach": "back.Panel.right"
+        }
+      ],
+      "settle_together": [
+        [
+          "front",
+          "back"
+        ]
+      ],
+      "manual_steps": {
+        "shell": [
+          "随当前阶段核实接合端点。用 md_capture_views 读回内线，检查 pending_joins 中的 seam_candidate，去重后用 md_add_seamlines 连接。用 md_plan_elastic_channel 分段规划，按 support.elastic 分步设置。保留接摆边，两道外接腰缝各加一次，共边贴条另核。",
+          "按支撑实测截面分配前后身，袖片独立定轴。独立贴条沿主片局部法向放置。先核对存档网格、实际缝组及收缩线，再合并预览。"
+        ],
+        "front": [
+          "对齐前片根部与前腰，复量未收缩接长和吃量。核对并添加 external_seams，待后片加入再放开。"
+        ],
+        "back": [
+          "对齐后片与后腰，核对并添加后腰和两侧 external_seams。按同一支撑弧检查收缩和通过量，有翻边时读回再回缝。前后片一起短算。",
+          "前后下片按同一组截面分别向前、向后包覆，后臀最深处加站复查。翻边初排与内线折角分开核对。"
+        ]
+      },
+      "configurations": {
+        "cased": {
+          "title": "配套贴条",
+          "applies": "需要维持平行收缩行间距时，先在副本上比较有无贴条的变化。",
+          "parameters": {
+            "shell": {
+              "casings": 1
+            }
+          }
+        },
+        "short": {
+          "title": "短抽褶接摆",
+          "applies": "仅需局部下摆时按停靠高度调整落长。",
+          "parameters": {
+            "front": {
+              "length": 190,
+              "fullness": 1.45
+            },
+            "back": {
+              "length": 190,
+              "fullness": 1.45
+            }
+          }
+        },
+        "turned": {
+          "title": "直边内折",
+          "applies": "直条接片保持净落长，前后另留同深折边，回缝前先检验折向。",
+          "parameters": {
+            "front": {
+              "hem_turn": 14
+            },
+            "back": {
+              "hem_turn": 14
+            }
+          }
+        }
+      }
+    },
+    {
       "id": "combine.arc_waist",
       "revision": 3,
       "title": "收省衣身与弧形接摆",

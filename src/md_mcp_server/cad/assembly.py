@@ -36,13 +36,34 @@ def suggested(roles):
     return [sorted(roles), *groups]
 
 
+def _join_plans(info):
+    yield from info.get("pleat_plans", {}).values()
+    if "channel_plan" in info:
+        yield info["channel_plan"]
+
+
+def pending_joins(info):
+    """Include both ends even when a plan lives on the other piece."""
+    for plan in _join_plans(info):
+        yield from plan.get("pending_joins", ())
+
+
 def assembly_steps(info, groups=None):
     roles = set(info["edge_ids"])
+    casings = {join["second"]["role"] for join in pending_joins(info) if join["kind"] == "casing"}
     if groups is None:
-        groups = suggested(roles)
+        if info.get("template") == "gathered_raglan":
+            # Both sleeve heads complete the opening. Strips depend on that ring.
+            groups = [sorted(roles - casings)]
+            if casings:
+                groups.append(sorted(casings))
+        else:
+            groups = suggested(roles)
     if not all(groups) or Counter(x for group in groups for x in group) != Counter(roles):
         raise ValueError("Assign each role once in nonempty piece_groups.")
     rank = {name: i for i, g in enumerate(groups) for name in g}
+    if casings and min(rank[r] for r in casings) <= max(rank[r] for r in roles - casings):
+        raise ValueError("Fit the entire opening before attaching casing strips in a later group.")
     stages = [
         dict(piece_stage=i + 1, roles=group, connections=[]) for i, group in enumerate(groups)
     ]
@@ -57,10 +78,9 @@ def assembly_steps(info, groups=None):
             )
     # These joins involve internal lines. Surface them on the first stage
     # containing both pieces without presenting them as already sewn edges.
-    for plan in info.get("pleat_plans", {}).values():
-        for join in plan.get("pending_joins", []):
-            stage = max(rank[join[key]["role"]] for key in ("first", "second"))
-            stages[stage].setdefault("pending_joins", []).append(join)
+    for join in pending_joins(info):
+        stage = max(rank[join[key]["role"]] for key in ("first", "second"))
+        stages[stage].setdefault("pending_joins", []).append(join)
 
     # A disconnected item (e.g. the other sleeve in a pair) needs its own support.
     # Within a connected item, avoid islands that depend on pieces still absent.
@@ -116,7 +136,10 @@ def select_stage(info, groups, index):
     ]
     for key in ("edge_ids", "guide_labels", "pleat_plans", "requested_arrangements"):
         info[key] = {k: v for k, v in info[key].items() if k in current}
-    for plan in info["pleat_plans"].values():
+    if "channel_plan" in info:
+        channel = info["channel_plan"]
+        channel["rows"] = [row for row in channel["rows"] if row["role"] in current]
+    for plan in _join_plans(info):
         if "pending_joins" in plan:
             plan["pending_joins"] = [
                 join for join in plan["pending_joins"] if join in step.get("pending_joins", ())

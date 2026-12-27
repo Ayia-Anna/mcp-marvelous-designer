@@ -40,7 +40,8 @@ def register_vision_tools(
             "Straight native folds below/at/above 180 degrees appear yellow/gray/blue; and/or "
             "(2) a 3D multi-angle Contact Sheet (standard views: front=2, right=4, back=8, left=6). "
             "Note on side effects: on MD 2025.1, capturing 3D views temporarily switches the 3D "
-            "viewport camera and restores the original viewpoint afterward. Never captures desktop screen."
+            "viewport camera and restores the original viewpoint afterward. The first 3D angle is recaptured "
+            "at the same revision to exclude transient material display on opening. Never captures desktop screen."
         ),
     )
     def md_capture_views(
@@ -99,7 +100,16 @@ def _capture_slices(
     ):
         raise ValueError("Expected one to four distinct standard view names.")
     slices = ([None] if include_2d else []) + (views if include_3d else [])
-    merged = {"instance_id": instance_id, "views_3d": {}, "capture_slice_ms": []}
+    # The first render after opening a project can show a temporary material on
+    # the frontmost panel even after waiting. Refresh that angle after the others.
+    if include_3d:
+        slices.append(views[0])
+    merged = {
+        "instance_id": instance_id,
+        "views_3d": {},
+        "capture_slice_ms": [],
+        "refreshed_view": views[0] if include_3d else None,
+    }
     for name in slices:
         part = client.call(
             "view.capture",
@@ -272,6 +282,7 @@ def _render_capture(
         "instance_id": raw.get("instance_id"),
         "revision": raw.get("revision"),
         "capture_slice_ms": raw.get("capture_slice_ms"),
+        "refreshed_view": raw.get("refreshed_view"),
         "camera_temporarily_switched_and_restored": bool(
             raw.get("camera_temporarily_switched_and_restored", False)
         ),

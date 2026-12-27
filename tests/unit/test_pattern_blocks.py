@@ -9,6 +9,7 @@ from md_mcp_server.cad import compile_garment_batch
 from md_mcp_server.cad.blocks import CATALOG, generate
 
 EXPECTED = {
+    "gathered_raglan": (4, 8),
     "ruched_wrap": (5, 15),
     "pleat_grid": (1, 0),
     "fullness_panel": (1, 0),

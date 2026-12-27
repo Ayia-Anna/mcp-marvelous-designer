@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .assembly import assembly_steps
+from .assembly import assembly_steps, pending_joins
 from .blocks import UNITS, generate
 from .geometry_validator import estimate_arc_length
 from .routing import Span, route
@@ -36,6 +36,7 @@ class Layer(BaseModel):
         "sleeve",
         "collar",
         "turnover_collar",
+        "gathered_raglan",
         "neck_facing",
         "top",
         "sailor_blouse",
@@ -110,8 +111,16 @@ def _free_edge(draft, role, label, used):
     plan = draft["pleat_plans"].get(role, {})
     open_return = not plan.get("waist_partner") and label in plan.get("support_edges", ())
     if any(
-        join[side]["role"] == role and join[side].get("edge") == label
-        for join in plan.get("pending_joins", ())
+        join[side]["role"] == role
+        and join[side].get("edge") == label
+        and not (
+            join.get("shared_support")
+            and join["kind"] == "casing"
+            and side == "first"
+            and role in ("Front", "Back")
+            and label == "waist"
+        )
+        for join in pending_joins(draft)
         for side in ("first", "second")
     ):
         raise ValueError(f"Edge reserved for an internal join: {name}.{label}.")
@@ -193,7 +202,7 @@ def plan(layers, body, unit, prefix, require_body):
                 if (
                     draft["category"] != "apparel"
                     or "Pleats" in roles
-                    or item.component in {"turnover_collar", "neck_facing"}
+                    or item.component in {"turnover_collar", "neck_facing", "gathered_raglan"}
                 )
                 and not item.arrangement_points
                 else "anchors"

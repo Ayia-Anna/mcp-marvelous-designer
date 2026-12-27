@@ -3,7 +3,7 @@
   "techniques": [
     {
       "id": "support.anchor",
-      "revision": 2,
+      "revision": 3,
       "title": "量体与排布点分离",
       "terms": [
         "定位点",
@@ -25,7 +25,7 @@
       ],
       "steps": [
         "先查场景与点名，单模特用 auto_arrange 预览 assignments 与 unresolved。按版片观察方向核对左右。",
-        "同名、共点、方向不明时逐角色核实名称和层间距离。没有点改用表面或人工排布。",
+        "同名、共点、方向不明时逐角色核实名称和层间距离。无可靠点位时，已有二维片按 support.native 预排，新建连续布按 support.surface 选路径。",
         "原生偏移按当前绑定核对，更新后实际复拍。",
         "若新片穿体，可从 alternative_points 找同侧同类的其他点位。沿支撑轴按片中心选点，核对点位实际方向。只调整新片，复拍并重新检查横穿。编号大小不代表距离。"
       ],
@@ -37,7 +37,8 @@
       "related": [
         "support.surface",
         "inspection.crossing",
-        "shaping.balance"
+        "shaping.balance",
+        "support.native"
       ],
       "templates": [],
       "signals": [
@@ -53,7 +54,7 @@
     },
     {
       "id": "support.surface",
-      "revision": 2,
+      "revision": 3,
       "title": "无点支撑与曲面排布",
       "terms": [
         "无定位点",
@@ -89,6 +90,7 @@
       ],
       "steps": [
         "先找接触面、悬垂端和障碍。世界毫米，Y 向上，方位零朝正 Z。截面可能混入手臂或已有衣物。",
+        "先判断是否已有二维纸样。已有纸样需保留网格和缝组时按 support.native 用 md_measure_support_sections 和 md_prepare_native_copy。下述 section_mode 等参数用于 md_place_surface_sheet 新建连续布。",
         "指定 section_y_mm 取样时，section_mode=auto 可剔除分离的小侧区。预览核对 geometry.section_input_vertices、section_excluded_vertices、center_mm 和 radius_mm。家具扶手、多片衣物或需包住所有支点时用 section_mode=all。",
         "只有单个直立人体才尝试估计颈位。颈肩不清、侧区相连或多支撑混入时，改给实测 center_mm 和 radius_mm，去掉截面参数。",
         "半环可用 arc 与 cut_length_mm 固定裁长。倾斜及非人形用 custom 的 stations 给中心、横向和宽度，逐段查翻转。",
@@ -96,7 +98,7 @@
       ],
       "check": "检查整个带宽和各高度最内侧，跨过突起处逐段扩大净空。",
       "fixes": {
-        "没有定位点": "现有片可人工放置。连续新片可用表面路径，先查支撑再按片确认。",
+        "没有定位点": "对已有纸样按支撑截面环绕、平面定向或贴随主片。连续新片可用表面路径。逐片确认，无法建立可靠轴向时人工复核。",
         "截面偏小": "比较完整截面与自动筛选的中心和半径，复查剔除区域是否也需覆盖。忽略的手臂仍可能影响排布。",
         "曲面扭曲": "沿条带检查横向向量是否反转及弯曲内缘的压缩。"
       },
@@ -104,7 +106,8 @@
       "related": [
         "support.route",
         "support.shoulder",
-        "inspection.crossing"
+        "inspection.crossing",
+        "support.native"
       ],
       "templates": [],
       "signals": [
@@ -115,7 +118,114 @@
       "tools": [
         "md_place_surface_sheet",
         "md_capture_views",
-        "md_check_surface_crossings"
+        "md_check_surface_crossings",
+        "md_measure_support_sections",
+        "md_prepare_native_copy"
+      ]
+    },
+    {
+      "id": "support.native",
+      "revision": 1,
+      "title": "已有纸样的三维初排与局部净空",
+      "terms": [
+        "三维初排",
+        "三维排布",
+        "原生排布",
+        "无定位点排布",
+        "已有纸样",
+        "按截面环绕",
+        "截面包覆",
+        "分段包覆",
+        "沿臂轴",
+        "法向偏移",
+        "贴合主片",
+        "平面摆放",
+        "翻边初排",
+        "排布净空",
+        "自定义模特排布",
+        "markerless placement",
+        "native placement",
+        "3D placement",
+        "wrap panel",
+        "follow panel",
+        "plane panel",
+        "surface clearance",
+        "support sections",
+        "existing patterns",
+        "md_measure_support_sections",
+        "md_prepare_native_copy"
+      ],
+      "applies": "保留已建的二维版片和接合关系，按实测支撑面安排空间位置。适合衣身、袖筒、围片、软包侧面和独立贴条。",
+      "inputs": [
+        "当前工程副本、片名、网格与约束状态",
+        "世界毫米坐标和支撑轴向",
+        "二维材料范围、折回深度及支撑片对应位置",
+        "净空、厚度与已有稳定层"
+      ],
+      "steps": [
+        "用 md_save_project 另存工作状态，按 assembly.native 检查已保存的网格。md_prepare_native_copy 的 edits 按唯一 pattern_name 给 placement。只移动待排片，冻结、固化或带固定针的片不可移动。保留原有约束与已稳定层。",
+        "当前单个直立模特可用 md_measure_support_sections。传最新 expected_revision、从低到高的 section_y_mm，按采样密度选 band_mm。front_xz 指世界水平面上的正前方，默认正 Z。padding_mm 增加半径。先看全截面，core=true 可尝试排除分离的肢体。逐层比较 sections 中 selected、excluded 和 half_extents_mm，需包住侧区时保留完整截面。",
+        "返回的 front 与 back 各为可调整的 placement。kind=wrap 用 stations 从 t=0 到 t=1 递增，按材料高度分配中心 center_mm 和横向、纵深半径 radii_mm。sweep_deg 对应材料包围盒全宽，窄行只占其中一段。为对接边预留间隙，复核中心线、左右端点与接缝相位。",
+        "倾斜肢体或其他支撑按实测局部轴给 stations，可逐站调整 up 和 front。中心沿 up 推进，两向量避免平行，大转向增设过渡站。下边需预翻时用 turn_mm 给折回量，首站对应折线，turn_deg 从平直起计，负值向内。预翻不创建内线、折角或缝合。",
+        "平片用 kind=plane 按材料包围盒中心给 center_mm，up 与 front 决定方向。箱形罩可先按顶面和各侧法向分片放置，再逐角核对侧边和开口。",
+        "贴片用 kind=follow。host 为已排主片或同一批内先排的主片。以主片材料包围盒底边中点为原点，用 center_uv_mm 给贴片中心，offset_mm 沿主片局部法向留出带符号的间隔。需要时调整 rotation_deg 和 scale。检查贴片投影均在主片内，避免跨孔洞或循环依赖。跟随仅用于初排，另查实际接缝。",
+        "需要净空修正时在单片编辑项与 placement 同级填 clearance_mm，可用 max_push_mm 限制局部推移。须提供最新 expected_revision，核对当前唯一模特与存档的姿势、位置和方向一致。没有实时模特时可离线给出显式站点或平面并省略净空修正。",
+        "预览检查 placed、max_edge_ratio 与 clearance。核对 placement_crossings 的 checked、patterns、omitted 和 component_pairs 中的片名。这个检测只涵盖列出的布片，需另查模特。按 assembly.native 写入新副本并打开，复查初排和缝线路径，再按 support.release 分组释放。"
+      ],
+      "check": "四视图核对方位、层序与覆盖，检查布人及布布相交。续算后复查袖底、折边、短端、最宽支撑处和后侧净空。",
+      "fixes": {
+        "后片偏转": "核对正前方向及前后片各自的开角。按材料包围盒中点对齐前后中线，核查斜边端点。",
+        "贴片超出主片": "从主片材料范围和内线端点换算底部中心相对坐标。查明旋转、边界和孔洞，必要时拆分贴片。",
+        "推离后同片自交": "当布料在相邻支撑面之间挤压时，先看同一片交点的高度和朝向。调整该处截面的开角、半径或中心，重新预览。只增加净空会把更多布料推挤在一起。",
+        "自由边卷起": "相交数为零也要看前后下缘的覆盖高度和折回方向。分段续算仍回卷时，量取开口展开长与初排弧长。可保留已稳定的支撑片，只重排受影响的下接片。逐步增加其自由端展开空间，核对共边并分阶段释放。",
+        "剩余顶点未推离": "检查法线和支撑截面，优先修正站点中心或半径。深埋、接近多面夹角或跨越另一布层时回到初排调整。"
+      },
+      "limit": "截面仅包围采样点，姿态或物件改变后重测。局部净空依赖朝外的模特法线，只检查布片顶点，不能保证面片无穿插或为其他布层留出距离。初排不创建定位点，也不改变裁长。",
+      "related": [
+        "support.surface",
+        "assembly.native",
+        "assembly.trim",
+        "assembly.sequence",
+        "support.release",
+        "inspection.crossing"
+      ],
+      "templates": [
+        "gathered_raglan",
+        "bodice",
+        "top",
+        "sleeve",
+        "skirt",
+        "trousers",
+        "dress",
+        "fullness_panel",
+        "pleat_grid",
+        "pleated_skirt",
+        "tapered_band",
+        "collar",
+        "neck_facing",
+        "cushion",
+        "slipcover",
+        "fitted_sheet",
+        "curtain",
+        "pillowcase"
+      ],
+      "default_for": [],
+      "signals": [
+        "native_placement",
+        "remaining_vertices",
+        "clearance_mm",
+        "center_uv_mm"
+      ],
+      "tools": [
+        "md_get_scene_summary",
+        "md_measure_support_sections",
+        "md_save_project",
+        "md_inspect_native_project",
+        "md_prepare_native_copy",
+        "md_open_project",
+        "md_capture_views",
+        "md_check_surface_crossings",
+        "md_simulate_drape"
       ]
     },
     {
@@ -434,7 +544,7 @@
     },
     {
       "id": "support.elastic",
-      "revision": 2,
+      "revision": 4,
       "title": "轮廓边与片内松紧线的局部收缩",
       "terms": [
         "弹性",
@@ -460,28 +570,32 @@
         "是否保留"
       ],
       "steps": [
-        "先区分轮廓边、片内收缩线、折线与接合线。按目标位置逐道核对原长、成品长度和穿脱余量。",
+        "先区分轮廓边、片内收缩线、折线与接合线。多段围成的开口或平行收缩行先用 support.channel 校对分段和共同目标。按目标位置逐道核对原长、成品长度和穿脱余量。",
         "轮廓边用 md_plan_tension，先确认原边无弹性。pulls 以目标长除以裁长换算整数百分比，复核舍入后的 nominal_mm。按 phases 的 updates 分步加载，每步短模拟并复查。永久收口用 retain，临时用途选 release。临时弹性逐步回到原长再关闭，观察回弹后的形状。",
         "片内单段开放直线先保存工作副本。用 md_capture_views 按端点核实内线位置，再用 md_inspect_internal_elastic 传入该副本的绝对路径 source_path、唯一片名 pattern_name 和从零起的内线编号列表 indices。读回开关、缩率与强度，避免按外观猜测。只读取已保存的状态。",
         "用 md_prepare_fold_copy 编辑时，按片填回 expected_line_count。在 lines 中给出每条 index 及 elastic，内含读回的 expected_enabled、expected_ratio 和目标 enabled、ratio。缩率用原长的比例，例如保留八成填 0.8。strength 仅供核对，无需传入，原强度不变。",
+        "需同时处理轮廓直边、片内直线或原生弹性系数时，可改按 assembly.native 用 md_prepare_native_copy。properties.lines 的 ratio 尺度为 0.01 到 1，edge_trial_pct 转入时先除以 100。strength 用存档中的原生 K，不能直接填逐边工具的强度档位。",
         "指定未占用的新输出路径，先 dry_run=true 预览，核对后带 preview_id 和 dry_run=false 写入副本。重开副本并另存，用 md_inspect_internal_elastic 复核，再短算检查收缩。多道线可分配不同缩率，先试一条再补相邻线，检查中间布量有没有被夹住。"
       ],
       "check": "量实际边弧与位置，区分投影跨度、名义长度和实际张力。",
       "fixes": {
         "收缩后没恢复": "复查弹性开关和接触阻碍，关闭后继续短算。必要时从原检查点恢复。"
       },
-      "limit": "弹性改变静止长度，不能指定空间位置。片内编辑仅限支持的未加密 MD 2025.1.107 副本，缩率范围 0.01 至 1。原状态未知、其他线型或需调强度时在 MD 中核实处理。预览和写入都不改变当前场景。",
+      "limit": "弹性改变静止长度，不能指定空间位置。片内编辑限支持的未加密 MD 2025.1.107 副本。折角副本工具保留原强度。原生属性副本工具允许对核验通过的直线改原生系数。原状态未知或其他线型须先在 MD 中核实。",
       "related": [
+        "support.channel",
         "support.grip",
         "support.release",
         "assembly.cuff",
-        "volume.return"
+        "volume.return",
+        "assembly.native"
       ],
-      "templates": ["sleeve", "top", "sailor_blouse", "fullness_panel", "skirt", "dress"],
+      "templates": ["gathered_raglan", "sleeve", "top", "sailor_blouse", "fullness_panel", "skirt", "dress"],
       "signals": [
         "pulls"
       ],
       "tools": [
+        "md_plan_elastic_channel",
         "md_plan_tension",
         "md_inspect_internal_elastic",
         "md_prepare_fold_copy",
@@ -489,7 +603,9 @@
         "md_save_project",
         "md_open_project",
         "md_set_pattern_properties",
-        "md_simulate_drape"
+        "md_simulate_drape",
+        "md_inspect_native_project",
+        "md_prepare_native_copy"
       ],
       "tension": {
         "pulls": [
@@ -504,6 +620,97 @@
         ],
         "max_delta_pct": 8
       }
+    },
+    {
+      "id": "support.channel",
+      "revision": 2,
+      "title": "分段松紧、平行收缩线与贴条",
+      "terms": [
+        "松紧通道",
+        "松紧槽",
+        "多道松紧",
+        "双道松紧",
+        "弹力抽褶",
+        "领圈抽褶",
+        "松紧腰",
+        "松紧带",
+        "松紧贴条",
+        "抽褶通道",
+        "平行弹性线",
+        "贴带扭转",
+        "elastic casing",
+        "elastic channel",
+        "elasticized neckline",
+        "shirring",
+        "parallel elastic",
+        "gathering rows"
+      ],
+      "applies": "同一开口由多段布边共同围成，沿开口安排一道或多道局部收缩。也适用于单独的袖口、袋口或套罩。",
+      "inputs": [
+        "各段展开弧长与接缝端点",
+        "目标净弧、松量和通过尺寸",
+        "平行行距、各行裁长与布纹",
+        "主料、辅助条用途及原有弹性"
+      ],
+      "steps": [
+        "先量实际承托路径，区分裁长、接缝长度、收缩后的名义长度和上身后的受力弧长。用设计位置的局部截面核对净空，另查穿脱时通过的最大截面。斜跨肩臂的开口不能直接套颈围。",
+        "每个独立开口单独调用 md_plan_elastic_channel。沿同一圈依次列出 segments，各段给 name 与 cut_length_mm。均匀收缩可给 target_total_mm；需前后区别时按体表分配各段 target_length_mm。保留中点和交界标记。",
+        "同段并排且共用目标长度的各行，可在 parallel_cut_lengths_mm 中按行名给各自裁长。不同高度的目标弧长若不同，分开规划。相邻行不重复计入总周长。两只袖子的独立开口也要分开算。目标要能被每道裁长覆盖。",
+        "先用主料试收，观察布纹和抗弯对细褶的影响。需要限制行间扭曲再试贴条。按两条实际接线分别配长，以两道间距定宽，核对内外方向和两端配准。先缝一边验位，再合另一边。硬质辅助片与成品贴条分别标记，移除辅助片前先核实独立承力路径并保留副本。",
+        "有独立贴条时按 support.native 用 follow 顺着主料表面放置。按 assembly.native 核对通道线的 mesh_mapped 和端点，再设弹性。核查贴条的两道接合，不把层间净距当作承力。",
+        "核实各行原状态，按 support.elastic 区分轮廓边与内线。按 trial_ratios 规划原生比例，实时逐边接口用 edge_trial_pct 逐步加载，均为绝对设置。max_step_pct 限制从未收缩状态起的每步变化，已有收缩时按读回值重新安排。每步核实目标和取整误差，先稳定承重路径，再加载次级收口。",
+        "若还要接长边，先按未收缩支撑边的展开长度和所需吃量配片，再试接合区的共同收缩。分别量缝两侧裁长，同一档缩率施加到不同裁长不会给出相同名义长度。短算看局部堆叠和支撑位移，完全释放后再续算。"
+      ],
+      "check": "沿每行追踪完整路径和每段缝后弧长。复查通过余量、行距、贴条翻转及释放后滑移。",
+      "fixes": {
+        "双道夹折": "比对两行各段目标、端点顺序和贴条两边长度。先撤去新增贴条或第二行做对照，再逐项调整网格和布性。",
+        "主料收拢但条带堆叠": "如果需要平顺条带，按该段预期受力弧长与条带展开长之比估算长向补偿。先在同一初排上只改条带长向，对比同一模拟时长下带片自身、带与主片的相交位置及支撑开口的位移。续算后仍勒紧或翻出时回退。需要顺褶的饰带应沿折面另量。",
+        "收口过紧": "核查是否重复计算了平行线、误将展开倍率再乘一次、同时叠加了接缝和片内弹性。恢复到上一步重新核量。",
+        "局部没有细褶": "先确认放量和实际收缩，再看最窄行距是否能容纳网格。检查宿主的抽褶网格选项，单纯提高弹性强度可能造成局部夹布。"
+      },
+      "limit": "规划器只计算名义目标。弹性、缝线、抽褶网格和实体橡筋是不同机制。计划不自动写入弹性、生成抽褶网格或预测张力。",
+      "related": [
+        "assembly.trim",
+        "support.elastic",
+        "assembly.join",
+        "assembly.raglan",
+        "assembly.cuff",
+        "volume.gather",
+        "inspection.material",
+        "support.release",
+        "inspection.crossing",
+        "assembly.native",
+        "support.native"
+      ],
+      "templates": [
+        "gathered_raglan",
+        "sleeve",
+        "fullness_panel",
+        "curtain",
+        "fitted_sheet",
+        "pillowcase",
+        "skirt",
+        "dress"
+      ],
+      "default_for": [
+        "gathered_raglan"
+      ],
+      "signals": [
+        "elastic_channel",
+        "param:channel_width",
+        "param:casings"
+      ],
+      "tools": [
+        "md_plan_elastic_channel",
+        "md_plan_tension",
+        "md_capture_views",
+        "md_inspect_internal_elastic",
+        "md_prepare_fold_copy",
+        "md_add_seamlines",
+        "md_set_pattern_properties",
+        "md_simulate_drape",
+        "md_check_surface_crossings"
+      ]
     },
     {
       "id": "support.release",

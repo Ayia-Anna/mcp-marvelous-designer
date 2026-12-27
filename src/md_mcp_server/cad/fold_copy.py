@@ -494,15 +494,7 @@ def _prepare_copy(
     except _NATIVE_ERRORS as exc:
         raise ValueError("Unsupported or damaged native project.") from exc
     if not dry_run:
-        if policy.project_path("project.save", output_path) != target:
-            raise StaleFoldPreview("Output directory changed. Preview again.")
-        # Use exclusive publication on the same volume. Never replace existing files.
-        with TemporaryDirectory(dir=target.parent) as folder:
-            staged = Path(folder) / "project.zprj"
-            staged.write_bytes(output)
-            if staged.read_bytes() != output:
-                raise OSError("Could not verify staged project.")
-            os.link(staged, target)
+        _publish_copy(policy, output_path, target, output)
     result = dict(
         dry_run=dry_run,
         preview_id=signature,
@@ -521,3 +513,15 @@ def _prepare_copy(
             guidance="Verify each group against native_seams in md_capture_views. Open the new copy with md_open_project, check Turned again, then test simulation. Saved thumbnails and positions are unchanged.",
         )
     return result
+
+
+def _publish_copy(policy, output_path, target, output):
+    if policy.project_path("project.save", output_path) != target:
+        raise StaleFoldPreview("Output directory changed. Preview again.")
+    # Use exclusive publication on the same volume. Never replace existing files.
+    with TemporaryDirectory(dir=target.parent) as folder:
+        staged = Path(folder) / "project.zprj"
+        staged.write_bytes(output)
+        if staged.read_bytes() != output:
+            raise OSError("Could not verify staged project.")
+        os.link(staged, target)

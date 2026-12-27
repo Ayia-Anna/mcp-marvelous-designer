@@ -281,7 +281,8 @@ def register_authoring_tools(
             "`[{x, y, type}]` (type 0=corner, 2/3=spline curve control points). Automatically "
             "rejects self-intersections/NaN, normalizes CW contours to CCW (returning any "
             "old->new edge index mapping), verifies host readback edge count, and optionally "
-            "binds layer, particle_distance_mm, fabric_index, internal_shapes, and 3D arrangement."
+            "binds layer, particle_distance_mm, fabric_index, internal_shapes, and 3D arrangement. "
+            "Internal points are absolute 2D positions. Apply offset_2d_mm to them before submission."
         ),
     )
     def md_create_pattern(
@@ -309,7 +310,6 @@ def register_authoring_tools(
                 raise GarmentDSLCompileError("offset_2d_mm must have exactly two values.")
             if particle_distance_mm is not None and not 1 <= particle_distance_mm <= 200:
                 raise GarmentDSLCompileError("particle_distance_mm must be in [1,200].")
-            validate_internal_shapes(internal_shapes)
             if arrangement is not None:
                 validate_binding(arrangement)
             split_pts = apply_straight_edge_splits(points, edge_splits)
@@ -321,6 +321,7 @@ def register_authoring_tools(
                 for pt in split_pts
             ]
             geom = validate_and_normalize_pattern(shifted, normalize_winding=normalize_winding)
+            validate_internal_shapes(internal_shapes, geometry=geom, pattern_name=name)
         except (GeometryValidationError, GarmentDSLCompileError, ValueError, TypeError) as exc:
             return error_result(
                 BridgeRPCError(

@@ -635,7 +635,7 @@
     },
     {
       "id": "volume.crease",
-      "revision": 3,
+      "revision": 4,
       "title": "原生折角与端点核对",
       "terms": [
         "原生折角",
@@ -680,6 +680,7 @@
         "在 edits 中按片填写 lines，每条提供 index、实读 expected_angle 与目标 angle，角度取 0 到 360 的整数。模板有 fold_edit_candidates 时可据此起草，先核实默认旧角、方向与序号，排除接合标线。",
         "用 md_prepare_fold_copy 在授权目录指定工作副本 source_path 和未占用的新 output_path，两者都用绝对路径。先 dry_run=true 预览，核对后保持路径和 edits 不变，带 preview_id 与 dry_run=false 提交。",
         "保留当前工作并核实场景版本，再用 md_open_project 打开新副本。重新获取版本，用 md_capture_views 对照每片的折向与角度，短算后再检查折棱。旧缩略图和初始三维形状不能证明已生效。",
+        "对已连入网格的单段开放内线，若还需预排、改弹性或核验缝组，可按 assembly.native 用 md_prepare_native_copy 合并预览。多段折线保留前述 md_prepare_fold_copy 路径。",
         "在未缝的等分网格上用 Pleats Fold 核对选线和反向选项，再用 Pleats Sewing 三段成组。多条平行线形成一处折棱时，按目标折向分别设角并读回，不能把每条线都算作一个折位。"
       ],
       "check": "比较保存前后逐线读回与实际折面，撤去固化后复查。",
@@ -687,13 +688,15 @@
         "折线不生效": "检查是否仍为 180°、强度、布面方向和端点。",
         "褶缝失败": "查根边分组及既有缝线。若已由三段自缝和支撑缝固定，保留已有缝，勿再叠加褶缝。"
       },
-      "limit": "副本写角仅在上述版本验证，不改当前场景、折叠强度或 Turned 缝型。版本或读回不符时在 MD 核实并设角。预折网格与原生折角须分开核验。",
+      "limit": "md_prepare_fold_copy 只在上述版本验证，不改当前场景、折叠强度或 Turned 缝型。版本或读回不符时在 MD 核实并设角。预折网格与原生折角须分开核验。",
       "related": [
         "volume.pleat",
         "volume.preform",
         "assembly.lapel",
         "volume.triplet",
-        "volume.lock"
+        "volume.lock",
+        "assembly.native",
+        "support.native"
       ],
       "templates": [
         "pleat_grid",

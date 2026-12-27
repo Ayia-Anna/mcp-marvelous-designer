@@ -96,8 +96,51 @@
       "check": "省尖无尖锥，两侧缝合后的弧线顺接。"
     },
     {
+      "id": "component.raglan",
+      "revision": 2,
+      "title": "宽领插肩衣身",
+      "terms": [
+        "插肩",
+        "插肩袖",
+        "斜分割袖",
+        "松紧上衣",
+        "宽领上衣",
+        "插肩上衣",
+        "蓬袖上衣",
+        "raglan",
+        "raglan sleeve",
+        "gathered blouse",
+        "peasant top"
+      ],
+      "applies": "前后身和袖片共同合围，可独立收口或用两段腰边挂接附片。",
+      "templates": [
+        "gathered_raglan"
+      ],
+      "techniques": [
+        "assembly.raglan",
+        "assembly.sequence",
+        "assembly.join",
+        "assembly.cuff",
+        "support.channel",
+        "support.surface",
+        "inspection.views",
+        "support.native"
+      ],
+      "inputs": [
+        "胸腰围、衣长、袖窿深及上臂围",
+        "衣身与袖片的展开倍率",
+        "上口、袖口和腰部的实测支撑弧"
+      ],
+      "interfaces": {
+        "上口": "Front、Back 和 SleeveL、SleeveR 的上口分别贡献领圈长度。核对斜接缝两端和两条领圈内线的衔接。",
+        "袖端": "underarm_length 从腋下量到成品袖边，向上 cuff_depth 放置 cuff。每只袖单独收缩。翻边时先沿成品线折回，再将 cuff_edge 与对应 turnback 复核对缝。",
+        "下口": "用 Front.waist 和 Back.waist 分别接前后片，各取 flat_half_waist 作为展开支撑长。收腰行和接摆边分开审查。"
+      },
+      "check": "上口能承担自重，袖片无反扭。读取新缝长后再确定下接片展开量。"
+    },
+    {
       "id": "component.arm",
-      "revision": 3,
+      "revision": 4,
       "title": "袖筒与袖山",
       "terms": [
         "袖子",
@@ -126,7 +169,8 @@
         "shaping.tuck",
         "assembly.cuff",
         "support.elastic",
-        "inspection.material"
+        "inspection.material",
+        "support.native"
       ],
       "inputs": [
         "上臂围",
@@ -141,6 +185,49 @@
         "局部收量": "在肩点两侧预留指定的折入量，闭合后再接袖窿。前后净弧长分开核实。"
       },
       "check": "手臂外侧无反扭，腋下与内袖缝连贯。"
+    },
+    {
+      "id": "component.channel",
+      "revision": 2,
+      "title": "片内弹性通道与辅助贴条",
+      "terms": [
+        "弹性通道",
+        "松紧通道",
+        "松紧带",
+        "抽褶带",
+        "领口贴条",
+        "松紧腰",
+        "双排松紧",
+        "多道抽褶",
+        "elastic casing",
+        "shirring",
+        "elastic channel",
+        "elastic waistband"
+      ],
+      "applies": "布面局部回缩，单排或多排。可利用行间贴条限制翻卷，也可只用弹性线。",
+      "templates": [
+        "gathered_raglan"
+      ],
+      "techniques": [
+        "support.channel",
+        "support.elastic",
+        "assembly.join",
+        "support.release",
+        "inspection.material",
+        "assembly.native"
+      ],
+      "inputs": [
+        "各区目标弧与展开长",
+        "收缩行数、宽度与相邻边位置",
+        "是否保留实体贴条"
+      ],
+      "interfaces": {
+        "内线": "按实际二维线段逐道配准。并行行距 channel_width 决定通道宽度，各行原长分别量。引导线本身不产生弹性。",
+        "行位": "从领圈自由边下移 edge_allowance 为 opening_upper，再下移一行到 opening_lower。从腰边上移 waist_depth 为 belt_lower，再上移一行到 belt_upper。靠近腰边的 join_upper 与腰边相距一个通道宽度，独立定目标。",
+        "贴条": "gathered_raglan 的 casings=1 提供可选贴条。按主体角色后缀区分 Opening、Belt、Join，核对对应主体及行号。检查 channel_plan.pending_joins 的候选与实际走向。",
+        "收口": "领圈分段连接，袖口各自成圈，腰部按所在高度分组。若 Join 下缘与接摆共边，须先核对 shared_support、目标接合层和宿主是否支持共用。"
+      },
+      "check": "每道起止点与布片一致，贴条不跨越开口。记录临时辅助片，确认去除后仍有支撑。"
     },
     {
       "id": "component.edge_band",
@@ -492,7 +579,7 @@
     },
     {
       "id": "component.pelvis",
-      "revision": 2,
+      "revision": 3,
       "title": "腰臀前后片",
       "terms": [
         "臀片",
@@ -513,7 +600,8 @@
         "shaping.seat",
         "shaping.dart",
         "inspection.crossing",
-        "shaping.tuck"
+        "shaping.tuck",
+        "support.native"
       ],
       "inputs": [
         "腰臀围",
@@ -590,7 +678,7 @@
     },
     {
       "id": "component.gather",
-      "revision": 1,
+      "revision": 2,
       "title": "抽量接片",
       "terms": [
         "抽量",
@@ -616,7 +704,8 @@
       ],
       "interfaces": {
         "根边": "长边按倍率配短边，在多个控制区内分配余量。",
-        "自由边": "保持展开，或单独连接回收片。"
+        "自由边": "保持展开，或单独连接回收片。直条可用 hem_turn 外加折边量，先折向内侧再按读回单独回缝。",
+        "弹性支撑": "接片的 support_length 取未收缩承重边的展开弧长。另按成品要求设置松紧，审查缝两侧的实际裁长和收缩预算。"
       },
       "check": "收量无大块堆积，释放后无局部拉穿。"
     },
@@ -755,7 +844,7 @@
     },
     {
       "id": "component.trim",
-      "revision": 2,
+      "revision": 3,
       "title": "可选横向贴带",
       "terms": [
         "贴条",
@@ -778,7 +867,8 @@
       "techniques": [
         "assembly.trim",
         "assembly.join",
-        "inspection.material"
+        "inspection.material",
+        "support.native"
       ],
       "inputs": [
         "贴合路径及闭合状态",
@@ -824,7 +914,7 @@
     },
     {
       "id": "component.box",
-      "revision": 1,
+      "revision": 2,
       "title": "箱形围边",
       "terms": [
         "坐垫",
@@ -841,7 +931,8 @@
       "techniques": [
         "shaping.support_box",
         "assembly.join",
-        "inspection.material"
+        "inspection.material",
+        "support.native"
       ],
       "inputs": [
         "物件长宽厚",

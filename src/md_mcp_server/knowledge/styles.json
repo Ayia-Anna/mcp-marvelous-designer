@@ -2,6 +2,27 @@
   "schema_version": 1,
   "styles": [
     {
+      "id": "style.gathered_raglan",
+      "revision": 1,
+      "title": "抽褶插肩连衣裙",
+      "terms": [
+        "插肩抽褶连衣裙",
+        "松紧领连衣裙",
+        "宽领连衣裙",
+        "蓬袖抽褶裙",
+        "一字肩连衣裙",
+        "田园连衣裙",
+        "peasant dress",
+        "gathered raglan dress",
+        "shirred dress",
+        "elastic neckline dress"
+      ],
+      "category": "dress",
+      "combination": "combine.gathered_waist",
+      "applies": "前后身与两袖围成宽领圈，弹性收口，前后下片分别抽褶接腰。",
+      "check": "核对肩臂、袖口和腰部的支撑与通过余量。接上裙身后复检上口滑移、臀部覆盖与下摆。"
+    },
+    {
       "id": "style.waisted",
       "revision": 1,
       "title": "收腰半圆摆连衣裙",

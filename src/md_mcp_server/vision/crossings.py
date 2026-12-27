@@ -194,11 +194,42 @@ def piercing(a, b):
     return None
 
 
-def _cells(box):
+_CELL_MM = 14
+_MAX_CELLS_PER_FACE = 4096
+_MAX_ENTRIES = 2_000_000
+
+
+def _self_spacing(cloth):
+    """Match the grid to small facets without exhausting the index on large ones."""
+    if len(cloth) < 4096:
+        return _CELL_MM
+    # A coarse cell spans many folds on a fine mesh. Try a width of two typical
+    # facet spans. The same closed boxes will still be indexed and queried.
+    span = sum(max(u - x, v - y, w - z) for _, _, (x, y, z, u, v, w) in cloth)
+    size = max(1, 2 * span / len(cloth))
+    if size >= _CELL_MM:
+        return _CELL_MM
+
+    # Mixed resolutions can produce long faces. Fall back before allocating a
+    # finer grid if its exact insertion count would exceed either existing cap.
+    entries = 0
+    for _, _, (x, y, z, u, v, w) in cloth:
+        cells = (
+            (floor(u / size) - floor(x / size) + 1)
+            * (floor(v / size) - floor(y / size) + 1)
+            * (floor(w / size) - floor(z / size) + 1)
+        )
+        entries += cells
+        if cells > _MAX_CELLS_PER_FACE or entries > _MAX_ENTRIES:
+            return _CELL_MM
+    return size
+
+
+def _cells(box, size=_CELL_MM):
     ranges = [
-        range(floor(a / 14), floor(b / 14) + 1) for a, b in zip(box[:3], box[3:], strict=True)
+        range(floor(a / size), floor(b / size) + 1) for a, b in zip(box[:3], box[3:], strict=True)
     ]
-    if prod(map(len, ranges)) > 4096:
+    if prod(map(len, ranges)) > _MAX_CELLS_PER_FACE:
         raise ValueError("Excessive triangle extent.")
     return product(*ranges)
 
@@ -318,15 +349,17 @@ def crossings(cloth, other=None, *, components=False):
     summary = _ClothHits() if components and other is None else None
     if not cloth or (other is not None and not other):
         return summary.report() if summary else dict(triangle_pairs=0, examples_mm=[])
+    # Avatar faces can be much larger than cloth faces and are streamed separately.
+    spacing = _self_spacing(cloth) if other is None else _CELL_MM
     grid = defaultdict(list)
     work = 0
     entries = 0
 
     def insert(idx, box):
         nonlocal entries
-        for cell in _cells(box):
+        for cell in _cells(box, spacing):
             entries += 1
-            if entries > 2_000_000 or len(grid[cell]) >= 4000:
+            if entries > _MAX_ENTRIES or len(grid[cell]) >= 4000:
                 raise ValueError("Mesh density exceeds diagnostic budget.")
             grid[cell].append(idx)
 
@@ -345,7 +378,7 @@ def crossings(cloth, other=None, *, components=False):
                 min(box[k], region[k]) for k in range(3, 6)
             )
         nearby = set()
-        for cell in _cells(box):
+        for cell in _cells(box, spacing):
             items = grid.get(cell, ())
             # Avatar queries are streamed through the grid. Empty cells also
             # cost time when a sparse garment spans a large volume.

@@ -39,7 +39,7 @@
     },
     {
       "id": "inspection.crossing",
-      "revision": 4,
+      "revision": 6,
       "title": "定位穿插与复核覆盖",
       "terms": [
         "穿插",
@@ -74,6 +74,7 @@
       ],
       "steps": [
         "用 md_check_surface_crossings 分开看布布与布人相交，按坐标定位。无模特时关闭 include_avatar。",
+        "初排零相交还要看未闭合的缝线是否绕过支撑体、跨向另一侧或整圈斜拉。用相同方位的中线和接头复核，尤其在矩形平铺坐标转环绕角度时先扣除本片展开中点。",
         "在 cloth_crossings 中先区分 within_component_pairs 和 between_component_pairs。前者优先查同一网格的回折、局部反卷和自缝，后者查接合边与叠层。用 component_pairs 的 bounds_mm 和 examples_mm 对照续算前后的同一部位。若 component_pairs_truncated 为真，不以未列出的组判断无相交。",
         "对照试验固定支撑体、姿态、网格、约束和释放顺序，单次只改变一项。分别记录初排、解冻后和继续模拟的交点位置与外观。每次从相同存档分支，并核对实际求解模式。若控制样本拓扑不同，应分别报告分布，不能比较总数后直接归因。",
         "交点在缝边时，沿缝的两侧检查边缘翻卷、贴带余边、网格对齐和端点。把根部重合、释放端卡住和自由边穿出分开处理。不要仅凭局部接触缩短整条锁缝，或只修正保存帧就宣称动态通过。",
@@ -86,7 +87,9 @@
       "fixes": {
         "后片露臀": "区分起始位置在体内、尺码不足和后片绑定错误，分别核实净空和前后弧长。",
         "零横穿仍露出": "查缺片、开口或支撑滑移，检查遮盖目标和接触厚度。",
-        "细化后穿插更多": "先确认侧缝和内外顺序。折入或夹层应回到初排，重配展量和净空，不能靠继续细分消除。"
+        "窄带与基布交叉": "检查夹折集中于双缝之间、贴条边缘还是共边端点。先对照保留收缩行的无贴条版，再根据条带实际受力长度检查纵向余量和布纹。两边已缝合的贴条若试用临时升层，恢复层号续算后和未升层分支对照，检查两端及相邻片。交点扩散时回退。视觉平顺不能排除遮挡处穿插。",
+        "细化后穿插更多": "先确认侧缝和内外顺序。折入或夹层应回到初排，重配展量和净空，不能靠继续细分消除。",
+        "初排净空不足": "核对支撑体与存档姿势。按 support.native 查看 remaining_vertices 和推移范围，调整站点、开角或局部层间距。即使顶点检查通过，仍要检查三角面穿插、折回和接头走向。"
       },
       "limit": "薄面横穿检测不含共面重合、接触厚度、邻接共享点及帧间穿越。每个相交三角形对仅取一个交点，范围不能当作穿透深度。分量按导出网格的顶点连通性划分，编号仅在当前导出有效，不能当作纸样名或独立缺陷数。未检查项不能按零处理。",
       "related": [
@@ -95,11 +98,13 @@
         "inspection.views",
         "assembly.join",
         "assembly.trim",
-        "volume.lock"
+        "volume.lock",
+        "support.native"
       ],
       "templates": [
         "pleat_grid",
         "pleated_skirt",
+        "gathered_raglan",
         "fullness_panel"
       ],
       "default_for": [],
@@ -116,7 +121,7 @@
     },
     {
       "id": "inspection.views",
-      "revision": 1,
+      "revision": 2,
       "title": "复拍、局部覆盖与稳定性",
       "terms": [
         "视觉验证",
@@ -142,6 +147,7 @@
       ],
       "steps": [
         "先看世界前右后左四视图，排除裁切、重复相机和前景误判。同色遮挡要换可辨别的观察方法。",
+        "刚开工程时首个角度可能暂时显示异色。md_capture_views 会在同一场景版本复拍 refreshed_view。单视角仍异色时先换角度复拍并核对面料分配，确认持续异常后再修改材质。",
         "局部目标用相对前景区域，不跨模特照搬旧坐标。丢失片先查连接和支撑。",
         "仅在允许整场试算时考虑检查点保护的 auto_correct。比较相邻两段与总变化，恢复后也要复拍。"
       ],
@@ -176,7 +182,7 @@
     },
     {
       "id": "inspection.material",
-      "revision": 4,
+      "revision": 5,
       "title": "布纹、抗弯和造型对照",
       "terms": [
         "面料",
@@ -245,6 +251,7 @@
         "用 md_list_fabrics 开启 include_builtin_presets 查本机可用预设。对已加载项用 include_details 读取有单位的厚度及克重。分别核对支撑带、主片和附片绑定，避免新增片继承上一次面料。",
         "先用同一基础机织布核对双层翻领、贴边、门襟和袖口。需要支撑时只给目标片换抗弯较高的候选布，观察翻折、首扣与腕口。需要局部捏褶时另试更易弯曲的主体布，保留接收边作对照。",
         "领面绕领里出现拉扯时，先核实布纹、净缝长、折向及经纬缩率。只在一个方向微调外层有效长度，再看外缘起浪或领里外露是否减轻。分别记录面料厚度、附加碰撞厚度和渲染厚度，无法读回的值在宿主核实。",
+        "按 assembly.native 用 md_inspect_native_project 读回 collision_mm 和 rendering_mm，需修改时用 md_prepare_native_copy 只选目标纸样。固定基础物性和排布，分开对照碰撞间距与渲染轮廓。",
         "需要格纹时先定经纬方向、主格距、细线间距和交点配色。用 md_create_plaid_texture 预览，warp 定竖条，weft 定横条，省略 weft 时沿用竖条序列。各方向条宽像素之和为一个循环。根据实物尺度试排，核对重复次数和裁片上的布纹方向。",
         "确认设计后指定新的 output_path 生成 PNG。用 md_list_fabrics 检查共享该索引的所有片，按需分离面料。用 md_set_fabric_texture 换底色贴图，保持物性不变。用 md_capture_views 复核主要接缝、折回处与弧面上的格线。重复纹理本身不能保证裁片间对格。",
         "从同一个已核实净空的初排副本开始。用 md_assign_fabric_preset 只替换待测片，读回实际索引，保留其他片的面料、缩率、折角、纹理和粒距。整套预设同时改变多项属性，不能把差异单独归因于克重。",
@@ -269,7 +276,8 @@
         "support.release",
         "inspection.crossing",
         "assembly.turnover",
-        "shaping.tuck"
+        "shaping.tuck",
+        "assembly.native"
       ],
       "templates": [
         "pleat_grid",
@@ -298,7 +306,9 @@
         "md_simulate_drape",
         "md_measure_drape",
         "md_check_surface_crossings",
-        "md_capture_views"
+        "md_capture_views",
+        "md_inspect_native_project",
+        "md_prepare_native_copy"
       ]
     },
     {

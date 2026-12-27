@@ -61,7 +61,7 @@
     },
     {
       "id": "assembly.join",
-      "revision": 4,
+      "revision": 6,
       "title": "分段接合与同面叠缝",
       "terms": [
         "缝合",
@@ -95,23 +95,26 @@
       "steps": [
         "局部连接先用 edge_splits 分直边，改拓扑后重查 edge_ids、实际轮廓与弧长。",
         "沿材料逐端追踪同侧对应点。逆时针对接通常首对尾，同面覆盖可能首对首。",
+        "移动二维裁片时，轮廓局部点和 offset_2d_mm 只平移一次。internal_shapes 的点按二维绝对坐标传入，要应用相同位移。重查落点是否在真实片内，尤其是凹口和翻边。内线读回成功不保证已与面片网格相连。",
         "跨阶段同组件由模板连接。跨组件按 support_index 和 external_seams 复核后另加缝，首次模拟前接好。",
         "用 md_capture_views 读回二维标线。md_add_seamlines 接合开放直线时，internal_a 或 internal_b 取对应片内从零计的形状序号，edge_a 或 edge_b 取该形状内从零计的线段号。轮廓侧省略对应的 internal 字段，使用实际轮廓边号。",
         "从二维读回的 native_seams 找到对应缝组，分别核对 turned、缝向与折角。turned 为空表示未读到。多段合并为一组时看 pair_count，并复核每段的实际覆盖，不能仅凭组数判断是否漏缝。",
         "在支持的未加密工程副本上，可用 md_prepare_seam_copy 对照轮廓间的缝型。按实际用途逐组选取目标，expected_group_count 取 native_seams.total。核对从零计的 index、名称、配对数与原状态，预览后用 preview_id 另存。重新打开副本核对改动范围，再短算和续算。",
+        "需要核对内部接合或成组修改缝角、抗弯时按 assembly.native 操作。md_inspect_native_project 读回存档缝组的 sides 和 pair_count，先辨认轮廓与内线，再用 md_prepare_native_copy 的 seams 预览。",
         "按唯一片名、两端和长度复核 seam_candidate。已有线或拓扑变化时先排重并重新编号。把确认的候选放入 seams，传最新 expected_revision 并启用 create_checkpoint。用 md_list_seamlines 和短算检查真实接合。"
       ],
       "check": "隔离每层，检查有无跨身缝、重复缝及反向拉扯。",
       "fixes": {
-        "接缝扭转": "先查左右、首尾与内外片，放量不能修复方向错误。",
+        "接缝扭转": "环形接缝先核对两端、中点、前后中心和侧缝的方位。若全圈朝同一方向斜拉，先检查展开坐标原点，按对应标记重新对位。只有局部交叉时再查缝向和内外层。",
         "边长不匹配": "核对实际缝长及有意吃量。只对设计要收缩的边允许抽褶。"
       },
-      "limit": "端点配对不能设置 Turned。离线缝型修改仅在 MD 2025.1.107 验证，涉及内部线、记录冲突或无法核对目标时需在 MD 中检查。已占边仅在明确设计共边的构造中复用。",
+      "limit": "端点配对不能设置 Turned。md_prepare_seam_copy 限轮廓间的缝型。md_prepare_native_copy 可处理已核实的内部接合，宿主的 Turned 显示可能与存储标志不同。离线修改限支持的 MD 2025.1.107 副本。已占边仅在明确设计共边的构造中复用。",
       "related": [
         "assembly.sequence",
         "volume.gather",
         "volume.triplet",
-        "assembly.trim"
+        "assembly.trim",
+        "assembly.native"
       ],
       "templates": [],
       "signals": [
@@ -123,12 +126,109 @@
         "md_list_seamlines",
         "md_add_seamlines",
         "md_prepare_seam_copy",
-        "md_capture_views"
+        "md_capture_views",
+        "md_inspect_native_project",
+        "md_prepare_native_copy"
+      ]
+    },
+    {
+      "id": "assembly.native",
+      "revision": 1,
+      "title": "原生属性核验与副本写入",
+      "terms": [
+        "原生属性",
+        "原生参数",
+        "原生工程",
+        "保存副本",
+        "线段网格",
+        "内线未接网格",
+        "网格映射",
+        "附加厚度",
+        "渲染厚度",
+        "弹性强度",
+        "缝线折角",
+        "缝线抗弯",
+        "原生缝型",
+        "native properties",
+        "native copy",
+        "mesh mapping",
+        "elastic strength",
+        "seam angle",
+        "seam bending",
+        "rendering thickness",
+        "md_inspect_native_project",
+        "md_prepare_native_copy"
+      ],
+      "applies": "在已有可编辑纸样上读回和修改附加厚度、弹性、内线折角或缝组属性。可与三维初排合并写入同一个新副本。",
+      "inputs": [
+        "授权目录的绝对路径和未占用的输出路径",
+        "片名、线类、索引和端点",
+        "缝组两侧、配对数与目标物性"
+      ],
+      "steps": [
+        "先保留现场。用 md_save_project 另存已建网格的工作副本。md_inspect_native_project 按 source_path 读存档，可用 pattern_names 选片，空列表仅查缝组，include_seams=false 仅查片。未保存的修改不会出现在读回中。",
+        "逐片核实 material_bounds_mm 和 world_bounds_mm。按 lines 中的 scope、index 和 endpoints_mm 对照 md_capture_views 的二维图。仅编辑 mesh_mapped 与 editable 都为真的目标，若为假先查 reason。分割、修改网格或增加标线后重新保存和读回。",
+        "md_prepare_native_copy 在 edits 内按唯一 pattern_name 合并 placement 和 properties，二者可单独用。properties 的 collision_mm 和 rendering_mm 分别是附加碰撞与附加渲染厚度。区分面料基础厚度和初排的 clearance_mm。",
+        "properties.lines 按 scope=edge 选轮廓直边，按 scope=internal 选单段开放内线，各自从零计 index。每条只列一次。angle 是内线折角，180 度平展。elastic_enabled 控制弹性开关，ratio 是展开长的比例，strength 是原生弹性系数 K。没有核对系数时保留原值。",
+        "需要改缝组时使用独立的 seams 列表。按实读 sides 中的片名、internal_index 和边号复核左右路径及 pair_count，再填组 index 和可选 expected_name。angle 为缝组角度，bending_scale 为抗弯倍率，turned 为存储的翻转标志。组内所有配对一同改变。缩率、内线折角与缝组角度分开核对。",
+        "先给 source_path 与全新 output_path，以 dry_run=true 预览。对照 before、after、修改范围和排布报告，保持输入与工程一致，再带 preview_id 和 dry_run=false 写副本。发现冲突或目标失效，重新检查并预览。",
+        "确认当前工作已保存，用 md_open_project 打开新副本，重新取得版本。实拍四视图、核对缝组与穿插。另存再用 md_inspect_native_project 读回，分步模拟并撤去临时约束后复查。"
+      ],
+      "check": "核实名义属性、实际网格路径和模拟效果三者。对照未选片、共边、内线与镜像组，确认修改没有扩散。",
+      "fixes": {
+        "内线未接网格": "核对轮廓和内线使用的二维坐标系、端点和实际网格路径。修正超界或过密标线，重划网格后重新另存。",
+        "缝组读回冲突": "核对实际组号、同名组和镜像。配对属性不一致或关联编辑受限时停止批改，回到宿主核实。",
+        "改完没有变化": "确认打开的是新副本，检查保存后的值及约束。重查弹性开关、收缩方向、布面和网格，短算并和原状态对照。"
+      },
+      "limit": "只处理支持的未加密 MD 2025.1.107 工程。写入不切换现场或启动模拟。内部接合的 Turned 界面显示可能与存储标志不同，不能据此推断折向或接合强度。",
+      "related": [
+        "support.native",
+        "assembly.join",
+        "support.elastic",
+        "volume.crease",
+        "inspection.material",
+        "inspection.crossing"
+      ],
+      "templates": [
+        "gathered_raglan",
+        "bodice",
+        "top",
+        "sleeve",
+        "skirt",
+        "trousers",
+        "dress",
+        "fullness_panel",
+        "pleat_grid",
+        "pleated_skirt",
+        "tapered_band",
+        "collar",
+        "neck_facing",
+        "cushion",
+        "slipcover",
+        "fitted_sheet",
+        "curtain",
+        "pillowcase"
+      ],
+      "default_for": [],
+      "signals": [
+        "native_properties",
+        "mesh_mapped",
+        "bending_scale",
+        "rendering_mm",
+        "collision_mm"
+      ],
+      "tools": [
+        "md_save_project",
+        "md_inspect_native_project",
+        "md_prepare_native_copy",
+        "md_open_project",
+        "md_capture_views",
+        "md_check_surface_crossings"
       ]
     },
     {
       "id": "assembly.trim",
-      "revision": 5,
+      "revision": 7,
       "title": "独立贴带与横向对位",
       "terms": [
         "横饰带",
@@ -164,8 +264,10 @@
         "先区分表面贴带、承重收口带和接长边。贴带随褶面穿过折峰折谷时按展开材料路径取长。",
         "覆盖已合省的平整腰缝时，合省后从开口一端沿净腰线量至另一端。可用 fullness_panel 作开放直条，support_length 取实际贴合净长，length 取带宽，fullness=1、spread_deg=0、close_sides=0。转弯明显时逐段对照上下缘长度，必要时改弧条。",
         "贴带端头分别止于开口两侧，避开活动扣件。横跨已接合的腰缝时，先在缝线两侧分别确认贴合线，再把上下带边分段接合，避免重复占用腰缝。",
+        "若两道缝线同时收缩，先判断条带是否也要随主料起褶。贴平的条带应复量收缩后的两条弧线。裁片等长不保证受力后等长，按 support.channel 分开预算。若用长向缩率试改，保留短向尺寸不变并核对布纹、贴带位置和活动余量。",
         "分别读回两片在接合方向上的缩率。沿纸样宽向或高向的直缝，可用展开长乘对应百分比估算无约束长度。斜缝或曲线按两轴分别缩放后逐段量取。先排除非预期的长缝差量，保留有意设计的吃量。",
         "让贴带沿主体材料坐标跟随折峰与折谷，在每个褶面沿局部外法线留出厚度。回折面的外侧可能朝向环心，按统一半径外推容易穿过回折。暂稳主体，先短算贴带，再释放主体联算。",
+        "已有主片和贴片时按 support.native 使用 follow。由主片两道接合线中点和材料边界换算 center_uv_mm。检查 offset_mm 的符号和厚度。主片切口或孔洞打断路径时，先分片核对。",
         "按成品边定位，单独留出折回量。trim_offset 为最低一条的下缘与成品边的距离，trim_gap 是相邻带间净距。两条长缝各核对一次方向，短端与闭合缝分开检查。",
         "保持主体的折向和折口可见。横带随褶面一起折时先按展开材料逐段对位，若在已成形的主片上加带，先让带片沿起伏预排。",
         "保存整片预览的 pleat_plans，核对 pending_joins 中每个 trim 项的 seam_candidate。三段片的贴带在两侧边缘向内留窄余边，按 assembly.join 用 md_add_seamlines 接合带片与主体的上下两对内线。复核短端已有的缝线。只固定短端时不能释放带片。"
@@ -179,11 +281,13 @@
       },
       "limit": "独立带片会改变重量和抗弯。生成纸样和接合标线不代表已贴合，材质色带不产生独立物理层。",
       "related": [
+        "support.channel",
         "assembly.join",
         "assembly.extension",
         "volume.crease",
         "inspection.material",
-        "inspection.crossing"
+        "inspection.crossing",
+        "support.native"
       ],
       "templates": [
         "pleat_grid",
@@ -200,7 +304,8 @@
         "md_list_seamlines",
         "md_capture_views",
         "md_check_surface_crossings",
-        "md_add_seamlines"
+        "md_add_seamlines",
+        "md_prepare_native_copy"
       ],
       "preview": {
         "component": "pleat_grid",
@@ -215,7 +320,7 @@
     },
     {
       "id": "assembly.sleeve",
-      "revision": 3,
+      "revision": 4,
       "title": "袖窿与袖山配合",
       "terms": [
         "袖型",
@@ -236,7 +341,7 @@
         "袖长与袖口围"
       ],
       "steps": [
-        "先合肩侧、稳定袖窿。独立袖以 armhole 输入单侧总弧长，联算时由衣身提供。",
+        "装袖时先合肩侧、稳定袖窿。若袖顶参与领圈承重，按 assembly.raglan 一同支撑。独立袖以 armhole 输入单侧总弧长，联算时由衣身提供。",
         "单片袖展开全宽为 upper_arm 加 arm_ease，中心线两侧各取一半。比较 sleeve_cap 和单侧袖窿弧长，前袖山接前片，镜像后按穿着者左右核验后片。",
         "袖山局部捏褶时先标肩点和前后界线。把设计褶量另加在指定区间，自缝收拢后分别核对净弧长，保留原定吃势。",
         "袖底先闭合，稳定后再接袖口。"
@@ -249,6 +354,7 @@
       },
       "limit": "平面弧长相等不保证活动量或袖山造型。",
       "related": [
+        "assembly.raglan",
         "shaping.tuck",
         "assembly.cuff",
         "shaping.balance",
@@ -277,8 +383,87 @@
       }
     },
     {
+      "id": "assembly.raglan",
+      "revision": 2,
+      "title": "插肩拼合与宽领圈支撑",
+      "terms": [
+        "插肩",
+        "插肩袖",
+        "斜肩袖",
+        "连肩袖",
+        "拉格兰袖",
+        "宽领",
+        "一字肩",
+        "松紧领",
+        "露肩",
+        "领圈下滑",
+        "raglan",
+        "raglan sleeve",
+        "gathered neckline",
+        "off shoulder",
+        "peasant blouse"
+      ],
+      "applies": "袖片上端构成部分领圈，斜接前后片，靠合围后的上缘和肩臂支撑。",
+      "inputs": [
+        "胸腰净围、肩颈至腰长、袖窿深与上臂围",
+        "前后身与两袖的开口分段",
+        "腋下至袖端长度、收口位置和折回量"
+      ],
+      "steps": [
+        "先用 gathered_raglan 预览。body_fullness、sleeve_fullness 分别乘在加松量后的胸围和上臂围上。领根至上口落差用 neck_drop，斜缝水平内收量用 raglan_inset。对齐前后腋点，比较相接斜边的实际缝长。改变落差或内收量后重测领圈与斜边。",
+        "把 Front、Back、SleeveL、SleeveR 视为同一承力组。以前后片包住躯干，两袖沿各自臂轴预排。逐条复核从腋点到领口的斜接缝、身侧和袖底。袖片未就位时避免让缺口的衣身单独自由下坠。",
+        "无点初排按 support.native 处理。前后身取躯干对应区间的 front 和 back。袖筒沿各自臂轴从袖端到袖顶分站，令展开两端在袖底相遇。斜接缝附近核对两侧净空和接头相位，避免上口端点绕到臂后。",
+        "沿前身、同侧袖上端、后身和另一袖上端追踪闭合路径，核实 opening_upper、opening_lower 在斜接缝两侧高度相接。用 support.channel 分配目标，分别检查袖上端与前后身的停靠位置。收缩线到自由边的距离决定外露余边，另查卷曲。",
+        "先检查袖底闭合和抬臂空间，再独立试收袖口。用 cuff 作为松紧线，cuff_edge 是外边。turn_depth 大于零时，沿 hem_fold 翻回袖端后核实 turnback 再缝，不把翻边落点当作松紧线。",
+        "需要贴条时设 casings=1，在支撑已到位的阶段安放相应带片。用 md_capture_views 读回二维端点与内线编号，逐项核对 channel_plan.pending_joins 中的 seam_candidate 和已有缝线，再按 assembly.join 用 md_add_seamlines 补接。标有 shared_support 的下缘涉及共边，先确认下接层与承重顺序。",
+        "候选中的 turned 表示期望缝型。接合后按 assembly.native 用实读缝组核实存储标志和折向，区分袖端回缝、侧缝和接腰缝。贴条共边无法核实时，保留主接缝，改用无贴条版做对照。"
+      ],
+      "check": "左右斜接缝不互换，上口稳定且不勒臂，袖口可通过，腋下没有反扭或交叉。",
+      "fixes": {
+        "领圈下滑": "核对领圈是否包含两段袖顶，查是否缺斜缝或前后分配失衡。先减轻下接部件的牵拉，单测肩臂支撑。",
+        "抬臂带起整个衣身": "检查插肩线、腋点高度与袖口停靠位置，单独放松袖口试比，复核袖量和活动范围。"
+      },
+      "limit": "模板提供裁片与导线，实际收缩、贴条及翻边的内部接合需核验后处理。变更袖型或将上口移至肩下时重新建立支撑路径。",
+      "related": [
+        "assembly.sleeve",
+        "assembly.sequence",
+        "assembly.join",
+        "assembly.cuff",
+        "support.channel",
+        "support.surface",
+        "inspection.crossing",
+        "support.native",
+        "assembly.native"
+      ],
+      "templates": [
+        "gathered_raglan"
+      ],
+      "signals": [
+        "param:raglan_inset",
+        "param:body_fullness",
+        "param:sleeve_fullness",
+        "param:neck_drop",
+        "param:turn_depth"
+      ],
+      "tools": [
+        "md_build_pattern_template",
+        "md_capture_views",
+        "md_add_seamlines",
+        "md_plan_elastic_channel",
+        "md_check_surface_crossings",
+        "md_simulate_drape",
+        "md_measure_support_sections",
+        "md_inspect_native_project",
+        "md_prepare_native_copy"
+      ],
+      "preview": {
+        "component": "gathered_raglan",
+        "parameters": {}
+      }
+    },
+    {
       "id": "assembly.cuff",
-      "revision": 3,
+      "revision": 4,
       "title": "连裁折回与另接袖口带",
       "terms": [
         "袖口",
@@ -296,6 +481,11 @@
         "连裁折回",
         "袖口折边",
         "折返袖口",
+        "下摆折边",
+        "直边内折",
+        "翻边回缝",
+        "hem turn",
+        "turnback",
         "另接袖口",
         "袖口带",
         "袖口收口",
@@ -319,6 +509,7 @@
       "steps": [
         "按实际停靠位置量上臂、前臂或腕部围度与活动松量。再按穿脱路径复核最大通过尺寸，决定是否留开口。",
         "连裁折回时在成品袖长之外留出折边，沿成品线翻向内侧，将袖端与内侧落点线逐段核对。锥形袖按折回后所在截面的围长修边，预留材料绕折需要的余量。",
+        "gathered_raglan 用 turn_depth 给袖端留折回量，直条 fullness_panel 用 hem_turn 在成品落长之外增加折回量。按 hem_fold 向内翻，外边回缝至 turnback。若同时有抽量，另核对收缩线并保留自由余边。",
         "先试折再接合。用二维读回区分翻折线与内侧接合线，核实内袖缝两端相接后，才把袖端缝到落点线。",
         "连裁袖口需要弹性时，另标收缩线并分步调整。多道线分别核实回缩后的净围，避免把缝合线也当作弹性线。轮廓边可用逐边弹性，片内单段开放直线按 support.elastic 核实原值后用 md_prepare_fold_copy 在新副本中设置。",
         "独立带沿上口接袖端，再闭合带侧。带高计入成衣总长，若要保持总长应先扣除。",
@@ -334,10 +525,12 @@
         "袖底夹折": "先确认内侧缝未交叉。按附片中段选择同侧臂外点，避开手掌。减少过大的展角或长度再复查，细化网格前先解开夹层。",
         "折边吊紧": "量折回落点的实际围长，检查是否误缝在翻折线或把袖端同时接到另一条收口带。"
       },
-      "limit": "独立 sleeve 的 cuff 表示末端围长。只有带袖口组件的模板才自动另裁带片。连裁折边及接合内线需另行绘制。",
+      "limit": "独立 sleeve 的 cuff 表示末端围长。只有带袖口组件的模板才自动另裁带片。未提供折边导线时需另行绘制。直条 hem_turn 限于等长侧边，不与弧摆、折褶引导线或回收带叠用。已生成导线仍需另验折向、折角及回缝。",
       "related": [
         "volume.return",
         "assembly.sleeve",
+        "assembly.raglan",
+        "support.channel",
         "volume.radial",
         "assembly.join",
         "assembly.extension",
@@ -348,12 +541,15 @@
       "templates": [
         "sailor_blouse",
         "sleeve",
-        "fullness_panel"
+        "fullness_panel",
+        "gathered_raglan"
       ],
       "signals": [
         "role:CuffR",
         "attach:cuff",
-        "param:cuff_height"
+        "param:cuff_height",
+        "param:turn_depth",
+        "param:hem_turn"
       ],
       "tools": [
         "md_build_pattern_template",
