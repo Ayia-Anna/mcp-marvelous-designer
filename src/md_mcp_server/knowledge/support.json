@@ -125,7 +125,7 @@
     },
     {
       "id": "support.native",
-      "revision": 1,
+      "revision": 4,
       "title": "已有纸样的三维初排与局部净空",
       "terms": [
         "三维初排",
@@ -153,7 +153,14 @@
         "support sections",
         "existing patterns",
         "md_measure_support_sections",
-        "md_prepare_native_copy"
+        "md_prepare_native_copy",
+        "local_offset",
+        "局部提拉",
+        "带开夹折",
+        "局部带开",
+        "局部移布",
+        "local panel offset",
+        "release trapped fold"
       ],
       "applies": "保留已建的二维版片和接合关系，按实测支撑面安排空间位置。适合衣身、袖筒、围片、软包侧面和独立贴条。",
       "inputs": [
@@ -167,9 +174,12 @@
         "当前单个直立模特可用 md_measure_support_sections。传最新 expected_revision、从低到高的 section_y_mm，按采样密度选 band_mm。front_xz 指世界水平面上的正前方，默认正 Z。padding_mm 增加半径。先看全截面，core=true 可尝试排除分离的肢体。逐层比较 sections 中 selected、excluded 和 half_extents_mm，需包住侧区时保留完整截面。",
         "返回的 front 与 back 各为可调整的 placement。kind=wrap 用 stations 从 t=0 到 t=1 递增，按材料高度分配中心 center_mm 和横向、纵深半径 radii_mm。sweep_deg 对应材料包围盒全宽，窄行只占其中一段。为对接边预留间隙，复核中心线、左右端点与接缝相位。",
         "倾斜肢体或其他支撑按实测局部轴给 stations，可逐站调整 up 和 front。中心沿 up 推进，两向量避免平行，大转向增设过渡站。下边需预翻时用 turn_mm 给折回量，首站对应折线，turn_deg 从平直起计，负值向内。预翻不创建内线、折角或缝合。",
+        "同侧里片若由面片水平镜像并逆序闭合，可在 wrap 中保留同一组轴和中心，里片用 reverse_u=true 反转宽度方向，按厚度减小半径。核对左右端点、法线与最窄弯折。它不替代镜像打版，面里半径相同会重叠。预检仍有交点时换站位或收小扫角再试。",
         "平片用 kind=plane 按材料包围盒中心给 center_mm，up 与 front 决定方向。箱形罩可先按顶面和各侧法向分片放置，再逐角核对侧边和开口。",
         "贴片用 kind=follow。host 为已排主片或同一批内先排的主片。以主片材料包围盒底边中点为原点，用 center_uv_mm 给贴片中心，offset_mm 沿主片局部法向留出带符号的间隔。需要时调整 rotation_deg 和 scale。检查贴片投影均在主片内，避免跨孔洞或循环依赖。跟随仅用于初排，另查实际接缝。",
         "需要净空修正时在单片编辑项与 placement 同级填 clearance_mm，可用 max_push_mm 限制局部推移。须提供最新 expected_revision，核对当前唯一模特与存档的姿势、位置和方向一致。没有实时模特时可离线给出显式站点或平面并省略净空修正。",
+        "已有着装片局部卷回时，先核实缝向和净空。取无针、未冻结、未固化的试穿副本，用 md_prepare_native_copy 的 placement.kind=local_offset 一次移动已有布面。用 inspection.panel_folds 定位，center_uv_mm 相对本片材料包围盒底边中心。delta_mm 按当前三维表面和空余方向给世界坐标向量，两侧分别测。radii_mm 沿材料两轴控制椭圆衰减，半径处余约 37%，位移长度不超过较小半径。",
+        "从小幅度开始，检查峰值边长比、相邻片和接缝开距。该操作在材料平面上按距离衰减，省口两腿或窄缝两侧都可能被带动。留意它不会持续施力。释放后沿同一组截线复测并重开续算，若复发则回查配伍、余量和承托。",
         "预览检查 placed、max_edge_ratio 与 clearance。核对 placement_crossings 的 checked、patterns、omitted 和 component_pairs 中的片名。这个检测只涵盖列出的布片，需另查模特。按 assembly.native 写入新副本并打开，复查初排和缝线路径，再按 support.release 分组释放。"
       ],
       "check": "四视图核对方位、层序与覆盖，检查布人及布布相交。续算后复查袖底、折边、短端、最宽支撑处和后侧净空。",
@@ -187,7 +197,10 @@
         "assembly.trim",
         "assembly.sequence",
         "support.release",
-        "inspection.crossing"
+        "inspection.crossing",
+        "assembly.hood",
+        "assembly.patch",
+        "inspection.panel_folds"
       ],
       "templates": [
         "gathered_raglan",
@@ -207,7 +220,8 @@
         "slipcover",
         "fitted_sheet",
         "curtain",
-        "pillowcase"
+        "pillowcase",
+        "relaxed_top"
       ],
       "default_for": [],
       "signals": [
@@ -225,7 +239,9 @@
         "md_open_project",
         "md_capture_views",
         "md_check_surface_crossings",
-        "md_simulate_drape"
+        "md_simulate_drape",
+        "md_measure_panel_folds",
+        "md_measure_seam_folds"
       ]
     },
     {
@@ -590,7 +606,15 @@
         "volume.return",
         "assembly.native"
       ],
-      "templates": ["gathered_raglan", "sleeve", "top", "sailor_blouse", "fullness_panel", "skirt", "dress"],
+      "templates": [
+        "gathered_raglan",
+        "sleeve",
+        "top",
+        "sailor_blouse",
+        "fullness_panel",
+        "skirt",
+        "dress"
+      ],
       "signals": [
         "pulls"
       ],

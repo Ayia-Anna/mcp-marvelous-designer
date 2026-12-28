@@ -18,7 +18,12 @@ class LineProperty(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     scope: Literal["internal", "edge"]
     index: int = Field(ge=0, lt=_MAX_LINES)
-    angle: int | None = Field(default=None, ge=0, le=360, description="Internal fold in degrees")
+    angle: int | None = Field(
+        default=None,
+        ge=0,
+        le=360,
+        description="Degrees on one open straight internal segment. For a whole polyline use md_prepare_fold_copy.",
+    )
     elastic_enabled: bool | None = None
     ratio: float | None = Field(default=None, ge=0.01, le=1, description="Fraction of cut length")
     strength: float | None = Field(
@@ -141,8 +146,33 @@ def _path(mesh, line, shape, contour, points):
 def _line(contour, points, edges, inner, scope, index):
     if scope == "internal":
         shape = _internal_shape(inner, index)
+        segments = shape["listLine"].records(_MAX_LINES)
+        if len(segments) > 1:
+            # The fold tool writes one angle per shape. Never suggest it to bypass protection.
+            if _flag(contour["bHalfSymmetric"]) or any(
+                key in shape and _flag(shape[key]) for key in ("bClosed", "bPartialPropertyExist")
+            ):
+                raise ValueError(
+                    "Closed, partially assigned or symmetric polylines are unsupported."
+                )
+            for segment in segments:
+                part = segment.mapping()
+                if not {"bEditable", "bLockState", "bMirroredLine"} <= part.keys():
+                    raise ValueError("Cannot verify polyline edit permissions.")
+                if (
+                    not _flag(part["bEditable"])
+                    or _flag(part["bLockState"])
+                    or _flag(part["bMirroredLine"])
+                ):
+                    raise ValueError("Read-only, locked or mirrored polylines are unsupported.")
+            raise ValueError(
+                "md_prepare_native_copy requires one open straight internal segment. "
+                "For one angle on the entire polyline, use md_prepare_fold_copy with "
+                "expected_line_count, index, expected_angle and angle. "
+                "Polyline elastic edits are unsupported."
+            )
         _elastic_fields(shape)
-        line = shape["listLine"].records(1)[0].mapping()
+        line = segments[0].mapping()
         points = shape["listPoint"].records(2)
     else:
         if index >= len(edges):

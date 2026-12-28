@@ -9,6 +9,8 @@ from md_mcp_server.cad import compile_garment_batch
 from md_mcp_server.cad.blocks import CATALOG, generate
 
 EXPECTED = {
+    "hood_pair": (2, 1),
+    "relaxed_top": (8, 18),
     "gathered_raglan": (4, 8),
     "ruched_wrap": (5, 15),
     "pleat_grid": (1, 0),
@@ -23,6 +25,7 @@ EXPECTED = {
     "jacket": (6, 13),
     "bodice": (2, 4),
     "sleeve": (2, 2),
+    "two_piece_sleeve": (4, 4),
     "collar": (2, 2),
     "turnover_collar": (4, 6),
     "neck_facing": (1, 0),
@@ -73,6 +76,16 @@ def test_blocks_are_deterministic_sewable_and_separated(template):
         if seam["pattern_a"].endswith("_WrapFront"):
             assert seam["allow_gather_pleat"] == (
                 seam["edge_a"] != draft["edge_ids"]["WrapFront"]["waist"]
+            )
+        elif (
+            template == "relaxed_top"
+            and seam["pattern_b"].split("_")[-1] in {"CuffL", "CuffR", "HemFront", "HemBack"}
+            and seam["edge_b"] == draft["edge_ids"][seam["pattern_b"].split("_")[-1]]["mount"]
+        ):
+            band = "cuff" if "_Cuff" in seam["pattern_b"] else "hem"
+            assert seam["allow_gather_pleat"]
+            assert seam["approx_length_ratio"] == pytest.approx(
+                1 / draft["options"][band + "_ratio"], abs=0.0001
             )
         elif template != "curtain" and not seam["pattern_a"].split("_")[-1].startswith("Pleats"):
             assert not seam["allow_gather_pleat"]

@@ -1,12 +1,13 @@
 """Analytic checks of material-space frames, attachment and support sections."""
 
-from math import cos, dist, sin, sqrt, tau
+from math import cos, dist, exp, sin, sqrt, tau
 
 import pytest
 from pydantic import TypeAdapter
 
 from md_mcp_server.cad.panel_surface import (
     FollowPanel,
+    LocalOffset,
     MaterialSurface,
     Placement,
     PlanePanel,
@@ -17,12 +18,45 @@ from md_mcp_server.cad.panel_surface import (
 )
 
 
+def test_local_offset_uses_material_distances_and_world_direction():
+    spec = LocalOffset(
+        kind="local_offset", center_uv_mm=(0, 0), radii_mm=(5, 10), delta_mm=(0, -3, 4)
+    )
+    uv = [(9, 25), (14, 25), (19, 25), (14, 35)]
+    xyz = [(5, 4, 0), (5, 9, 0), (5, 14, 0), (5, 9, 10)]
+    moved = spec.apply(uv, xyz)
+    assert moved[1] == (5, 6, 4)
+    for i in (0, 2, 3):
+        assert dist(moved[i], xyz[i]) == pytest.approx(5 * exp(-1))
+    for fields in (dict(center_uv_mm=(60, 40)), dict(delta_mm=(6, 0, 0)), dict(delta_mm=(0, 0, 0))):
+        with pytest.raises(ValueError):
+            spec.model_copy(update=fields).apply(uv, xyz)
+
+
 def _station(t, center=None, radii=(30, 20), **axes):
     return Section(t=t, center_mm=center or (0, t * 80, 0), radii_mm=radii, sweep_deg=180, **axes)
 
 
 def _wrap(*stations, **options):
     return WrapPanel(kind="wrap", stations=stations or [_station(0), _station(1)], **options)
+
+
+def test_reverse_width_holds_a_mirrored_lining_inside_the_same_bend():
+    points = [(-30, 0), (60, 0), (51, 42), (10, 80)]
+    lining = [(120 - x, y + 20) for x, y in points]
+    stations = [_station(0, radii=(40, 40)), _station(1, radii=(40, 40), up=(0, 1, -0.5))]
+    outer = map_panel(points, _wrap(*stations))
+    inner = map_panel(
+        lining,
+        _wrap(*(s.model_copy(update={"radii_mm": (37, 37)}) for s in stations), reverse_u=True),
+    )
+    for a, b in zip(outer, inner, strict=True):
+        assert 2.8 < dist(a, b) <= 3.001
+    aligned = map_panel(lining, _wrap(*stations, reverse_u=True))
+    for actual, expected in zip(aligned, outer, strict=True):
+        assert actual == pytest.approx(expected)
+    with pytest.raises(ValueError):
+        _wrap(reverse_u="true")
 
 
 def _surface():

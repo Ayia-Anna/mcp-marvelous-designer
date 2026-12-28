@@ -2,10 +2,10 @@
 
 from bisect import bisect_right
 from collections import defaultdict
-from math import cos, dist, floor, hypot, radians, sin, sqrt
+from math import cos, dist, exp, floor, hypot, radians, sin, sqrt
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from ..vision.crossings import cross, dot, sub
 from .dart_fit import _trunk
@@ -38,6 +38,10 @@ class WrapPanel(_Model):
     stations: list[Section] = Field(min_length=2, max_length=32)
     up: Vec = (0, 1, 0)
     front: Vec = (0, 0, 1)
+    reverse_u: StrictBool = Field(
+        default=False,
+        description="Reverse material width around the same support for a mirrored inward-facing panel.",
+    )
     turn_mm: float = Field(default=0, ge=0, le=200, strict=True)
     # Absolute angle of the folded return from straight, sign selects face.
     turn_deg: float = Field(default=-150, ge=-175, le=175, strict=True)
@@ -80,7 +84,35 @@ class FollowPanel(_Model):
         return self
 
 
-Placement = Annotated[WrapPanel | PlanePanel | FollowPanel, Field(discriminator="kind")]
+class LocalOffset(_Model):
+    """Displace an existing drape smoothly around a material-space center."""
+
+    kind: Literal["local_offset"]
+    center_uv_mm: tuple[Coord, Coord]
+    radii_mm: tuple[Radius, Radius]
+    delta_mm: Vec
+
+    def apply(self, uv, xyz):
+        (left, right), (bottom, _) = bounds(uv)
+        u, v = self.center_uv_mm
+        u += (left + right) / 2
+        v += bottom
+        ru, rv = self.radii_mm
+        if not 0 < hypot(*self.delta_mm) <= min(ru, rv):
+            raise ValueError("Use a nonzero displacement up to the smaller falloff radius.")
+        distances = [((a - u) / ru) ** 2 + ((b - v) / rv) ** 2 for a, b in uv]
+        if min(distances) > 1:
+            raise ValueError("No material vertex within the local offset ellipse.")
+        moved = []
+        for point, q in zip(xyz, distances, strict=True):
+            w = exp(-q)
+            moved.append(tuple(p + w * d for p, d in zip(point, self.delta_mm, strict=True)))
+        return moved
+
+
+Placement = Annotated[
+    WrapPanel | PlanePanel | FollowPanel | LocalOffset, Field(discriminator="kind")
+]
 
 
 def _frame(up, front):
@@ -124,7 +156,7 @@ def map_panel(uv, spec: WrapPanel | PlanePanel):
 
     result = []
     for u, v in uv:
-        u = (u - cx) / width
+        u = (cx - u if spec.reverse_u else u - cx) / width
         v -= bottom + spec.turn_mm
         h = 0
         if v < 0:

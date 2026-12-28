@@ -10,13 +10,16 @@ from . import (
     drape,
     fullness,
     home,
+    hood,
     lower,
     neckline,
     pleats,
     raglan,
+    relaxed,
     shaping,
     styles,
     triplets,
+    two_piece_sleeve,
     upper,
 )
 from .draft import Draft
@@ -56,6 +59,13 @@ EASE = {
     "arm_ease": Field(60, 0, 450, "Total added upper arm circumference"),
 }
 STYLE = {
+    "underarm_rounding": Field(
+        0,
+        0,
+        1,
+        "Ease the lower armscye towards horizontal. Recheck both arcs, cap and sleeve reach.",
+        "ratio",
+    ),
     "lift_ratio": Field(
         0.46, 0.2, 0.65, "Fraction of side length raised at the overlay corner", "ratio"
     ),
@@ -157,6 +167,8 @@ STYLE = {
     "cuff": Field(235, 45, 1500, "Finished cuff circumference"),
     "front_neck": Field(275, 55, 1800, "Full front neckline arc"),
     "back_neck": Field(180, 55, 1800, "Full back neckline arc"),
+    "hood_depth": Field(296, 40, 900, "Upper side depth, check against head profile"),
+    "hood_height": Field(370, 60, 1150, "Centre front neck to crown"),
     "collar_height": Field(36, 10, 250, "Band height"),
     "collar_flare": Field(0, 0, 350, "Added outer arc per collar panel, zero for stand"),
     "skirt_length": Field(650, 90, 2400, "Waist to hem"),
@@ -265,6 +277,53 @@ STRIP = dict(
 )
 
 CATALOG = {
+    "hood_pair": garment(
+        "Separate single-layer hood. Supply full symmetric front and back neckline arcs. Join the four free base edges to a divided support.",
+        "front_neck back_neck hood_depth hood_height",
+        hood.standalone,
+    ),
+    "relaxed_top": garment(
+        "Extended shoulder with separately fitted sleeve arcs, single-layer bands, optional hood and optional pocket. Enable each attachment independently.",
+        UPPER
+        + " "
+        + SLEEVE
+        + " front_back_balance shoulder_extension armhole_ease underarm_rounding cap_ratio "
+        "body_extension cuff_height hem_height hem_ratio cuff_ratio hood_enabled hood_depth hood_height "
+        "hood_lining pocket_enabled pocket_width pocket_height pocket_clearance",
+        relaxed.shell,
+        shoulder_extension=Field(48, 0, 350, "Added length along each existing shoulder slope"),
+        armhole_ease=Field(52, 0, 320, "Added depth below body armhole level"),
+        underarm_rounding=replace(STYLE["underarm_rounding"], default=0.85),
+        cap_ratio=Field(
+            1,
+            0.85,
+            1.12,
+            "Cap length / corresponding armhole arc. Test stretch before shortening.",
+            "ratio",
+        ),
+        body_extension=Field(
+            115, 0, 800, "From waist to lower joining edge. Use waist_ease to reach the target hem."
+        ),
+        chest_ease=replace(EASE["chest_ease"], default=240),
+        waist_ease=replace(EASE["waist_ease"], default=340),
+        arm_ease=replace(EASE["arm_ease"], default=145),
+        cuff=replace(
+            STYLE["cuff"], default=260, description="Sleeve opening before attaching the cuff"
+        ),
+        sleeve_length=replace(
+            STYLE["sleeve_length"], default=505, description="Moved shoulder to wrist band join"
+        ),
+        cuff_height=Field(48, 0, 250, "Finished cuff depth, zero omits"),
+        hem_height=Field(52, 0, 250, "Finished hem band depth, zero omits"),
+        cuff_ratio=Field(0.85, 0.5, 1, "Cuff circumference / sleeve opening", "ratio"),
+        hem_ratio=Field(0.93, 0.5, 1, "Band circumference / body hem", "ratio"),
+        hood_enabled=Field(0, 0, 1, "Add two panels matched to four neck arcs", "count"),
+        hood_lining=Field(0, 0, 1, "Add mirrored inner panels", "count"),
+        pocket_enabled=Field(0, 0, 1, "Add a pocket with two free side entries", "count"),
+        pocket_width=Field(342, 70, 1200, "Full bottom edge"),
+        pocket_height=Field(196, 55, 700, "Full patch height"),
+        pocket_clearance=Field(24, 5, 750, "Distance above body hem seam"),
+    ),
     "gathered_raglan": garment(
         "Wide gathered opening shared across a bodice and raglan sleeves. Elastic and optional casing attachments need separate readback and finishing.",
         "chest waist upper_arm bodice_length armhole_depth chest_ease waist_ease arm_ease "
@@ -385,7 +444,10 @@ CATALOG = {
     ),
     "bodice": garment(
         "Independent waist darts, partial side transfer, back shoulder darts or panel seams. Split front or both neck arcs for collars. A V needs a split front.",
-        UPPER + BODY_DARTS + EXTENSION + " neck_partition front_neck_shape hem_balance",
+        UPPER
+        + BODY_DARTS
+        + EXTENSION
+        + " neck_partition front_neck_shape hem_balance underarm_rounding",
         upper.bodice,
         shaping.reshape,
         neckline.partition,
@@ -394,6 +456,32 @@ CATALOG = {
         "Paired set-in sleeves fitted to a total or separate front and back arcs",
         SLEEVE + " armhole front_armhole back_armhole",
         upper.sleeves,
+    ),
+    "two_piece_sleeve": garment(
+        "Paired bent outer and under sleeves. Measure one armscye in disjoint arcs from the "
+        "shoulder around the front to the back. Longitudinal seams only, cap joins pending.",
+        SLEEVE + " front_seat under_front_seat under_back_seat under_rise_seat back_seat "
+        "rear_lift front_ratio back_ratio under_ratio elbow_bow cuff_shift",
+        two_piece_sleeve.build,
+        arm_ease=replace(
+            EASE["arm_ease"],
+            description="Added to upper_arm for projected root span. Check actual underarm_section.",
+        ),
+        front_seat=Field(185, 10, 1200, "Shoulder to front sleeve seam"),
+        under_front_seat=Field(62, 8, 750, "Front sleeve seam to underarm notch"),
+        under_back_seat=Field(56, 8, 750, "Underarm notch to rear seam or lower back notch"),
+        under_rise_seat=Field(
+            0, 0, 750, "Extra arc from lower back notch to rear seam. Zero omits."
+        ),
+        back_seat=Field(155, 10, 1200, "Rear sleeve seam to shoulder. Exclude under_rise_seat."),
+        rear_lift=Field(60, 0, 650, "Rear sleeve root height above front sleeve root"),
+        front_ratio=Field(1, 0.9, 1.12, "Outer front cap / front_seat", "ratio"),
+        back_ratio=Field(1, 0.9, 1.12, "Outer rear cap / back_seat", "ratio"),
+        under_ratio=Field(
+            1, 0.9, 1.12, "Under cap / receiving arc for each under segment", "ratio"
+        ),
+        elbow_bow=Field(12, 0, 180, "Bow of long seams toward elbow"),
+        cuff_shift=Field(0, -350, 350, "Additional forward sweep of cuff beyond tapered cut"),
     ),
     "collar": garment(
         "Two-piece closed stand or flared collar", COLLAR + " front_neck back_neck", upper.collar
@@ -428,7 +516,7 @@ CATALOG = {
     ),
     "top": garment(
         "Bodice with fitted sleeves and neck band",
-        " ".join((UPPER, SLEEVE, COLLAR)) + SHAPING,
+        " ".join((UPPER, SLEEVE, COLLAR)) + SHAPING + " underarm_rounding",
         upper.bodice,
         upper.sleeves,
         upper.collar,
@@ -680,6 +768,10 @@ def generate(
     for build in spec.builders:
         build(d, values)
     result = d.lower(prefix)
+    if template == "two_piece_sleeve":
+        result["cap_seats"] = two_piece_sleeve.seats(d, values)
+    if template == "relaxed_top" and values["pocket_enabled"]:
+        result["channel_plan"] = relaxed.pocket_plan()
     if template == "gathered_raglan":
         result["channel_plan"] = raglan.channel_plan(d)
     if template == "fullness_panel" and values["hem_turn"]:

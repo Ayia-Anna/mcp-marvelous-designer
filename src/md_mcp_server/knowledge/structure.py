@@ -364,7 +364,8 @@ def resolve(recipe, records, body, overrides, prefix, require_body):
         dry_run=True,
         unit="mm",
         execution=(
-            "Follow schedule. Preview with piece_stage and verify placement. "
+            "Follow schedule. Preview with piece_stage. For offline or markerless previews "
+            "set auto_arrange=false. Verify placement on the actual support before settling. "
             "Hold groups marked false until the next review. Complete manual_before_settle work "
             "and resolve shared supports before settling. "
             "For pending_join_counts, verify and complete that assembly group's pending_joins before release. "

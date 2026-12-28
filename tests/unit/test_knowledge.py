@@ -313,7 +313,8 @@ def test_updates_replace_whole_records_on_restart(tmp_path, monkeypatch, index):
     monkeypatch.setenv("MD_MCP_KNOWLEDGE_DIR", str(tmp_path))
     key = "assembly.lapel"
     old = index.by_id[key].model_dump()
-    new = dict(old, revision=2, title="替换条目", terms=["new method"], check="新版检查")
+    revision = old["revision"] + 1
+    new = dict(old, revision=revision, title="替换条目", terms=["new method"], check="新版检查")
     other = dict(new, id="custom.part", revision=1, related=[key], terms=["other method"])
     write_pack(tmp_path / "parts.json", other, new)
     loaded = Knowledge.load()
@@ -322,11 +323,11 @@ def test_updates_replace_whole_records_on_restart(tmp_path, monkeypatch, index):
     assert index.search("notched collar", "jacket", "", 1, 0)["total"] == 1
     assert loaded.search("notched collar", "jacket", "", 1, 0)["total"] == 0
     assert loaded.hints("jacket")["knowledge"]["checks"][key] == "新版检查"
-    assert loaded.guides([key])["guides"][0]["revision"] == 2
-    assert index.by_id[key].revision == 1
+    assert loaded.guides([key])["guides"][0]["revision"] == revision
+    assert index.by_id[key].revision == old["revision"]
     write_pack(tmp_path / "conflict.json", new)
     assert Knowledge.load().fallback
-    assert loaded.by_id[key].revision == 2
+    assert loaded.by_id[key].revision == revision
 
 
 @pytest.mark.parametrize(
@@ -339,13 +340,18 @@ def test_updates_replace_whole_records_on_restart(tmp_path, monkeypatch, index):
         dict(source="private"),
         dict(title="https://example.invalid/"),
         dict(steps=["example.png"]),
+        dict(steps=["/private/input"]),
+        dict(terms=["../local/input"]),
+        dict(terms=["example．ＺＦＡＢ"]),
+        dict(fixes={"参考片段.vtt中的参数": "检查"}),
+        dict(steps=["示例.7z"]),
         dict(steps=["03:07"]),
     ],
 )
 def test_invalid_update_falls_back_atomically(index, tmp_path, monkeypatch, invalid):
     monkeypatch.setenv("MD_MCP_KNOWLEDGE_DIR", str(tmp_path))
     entry = index.by_id["assembly.lapel"].model_dump()
-    entry.update(revision=2)
+    entry["revision"] += 1
     write_pack(tmp_path / "a.json", dict(entry, id="custom.valid"))
     write_pack(tmp_path / "b.json", entry | invalid)
     loaded = Knowledge.load()

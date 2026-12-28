@@ -138,6 +138,31 @@ async def test_plan_follow_before_host_and_read_back(native):
     assert src.read_bytes() == original and b"Keep" in _parts(dst.read_bytes())[1]
 
 
+async def test_local_offset_modifies_only_a_placed_panel_in_a_new_copy(native):
+    _, dst, opts, run = native
+    change = dict(
+        pattern_name="One",
+        placement=dict(
+            kind="local_offset", center_uv_mm=[0, 2.5], radii_mm=[5, 6], delta_mm=[0, 0, -1]
+        ),
+    )
+    await run(opts | dict(edits=[change]), "already placed")
+    preview = await run()
+    await run(opts | dict(dry_run=False, preview_id=preview["preview_id"]))
+    before = dst.read_bytes()
+    target = dst.with_stem("offset")
+    req = dict(source_path=str(dst), output_path=str(target), edits=[change])
+    review = await run(req)
+    assert review["placement_crossings"]["triangle_pairs"] == 0
+    assert review["patterns"][0]["was_draped"]
+    await run(req | dict(dry_run=False, preview_id=review["preview_id"]))
+    assert dst.read_bytes() == before
+    a, b = (await run(dict(source_path=str(target)), tool="md_inspect_native_project"))["patterns"]
+    low, high = a["world_bounds_mm"][2]
+    assert 9 <= low < high < 10
+    assert b["world_bounds_mm"][2] == (12, 12)
+
+
 @pytest.mark.parametrize(
     "fault",
     [

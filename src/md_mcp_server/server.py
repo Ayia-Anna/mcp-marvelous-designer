@@ -21,6 +21,7 @@ from .tools.dart_tools import register_dart_tools
 from .tools.fold_tools import register_fold_tools
 from .tools.knowledge_tools import register_knowledge_tools
 from .tools.native_tools import register_native_tools
+from .tools.panel_fold_tools import register_panel_fold_tools
 from .tools.project_tools import register_project_tools
 from .tools.review_tools import register_review_tool
 
@@ -50,6 +51,9 @@ def create_server(
         "or search kind=style. Use md_plan_construction on a combination or style ID. "
         "Follow its schedule and verify manual joins. Apply compatible steps and checks, "
         "adapt examples to measurements, and search again on failed checks. "
+        "When learning from references, isolate the construction principle. Draft from measured "
+        "inputs, select finishes separately and design original colors and patterns. "
+        "Keep study materials private and preserve required attribution for licensed assets. "
         if knowledge_enabled
         else ""
     )
@@ -72,6 +76,7 @@ def create_server(
             "and pass expected_revision. Check the active save path and use md_save_project for a permanent copy. "
             "Settle supported groups in order, usually inside out. Check draft.assembly and piece_stage. "
             "Inspect views and md_check_surface_crossings before simulation and after release. "
+            "Probe saved cloth with md_measure_panel_folds or md_measure_seam_folds across a join. "
             "An anchor binding alone cannot verify placement. Never globally reset fitted layers. "
             "Confirm unanchored pieces by exact name before md_simulate_drape. "
             "Review with md_review_drape or md_capture_views. Restore a checkpoint if simulation fails."
@@ -92,6 +97,7 @@ def create_server(
         register_project_tools(mcp, client, cfg)
         register_fold_tools(mcp, cfg)
         register_native_tools(mcp, client, cfg, knowledge)
+        register_panel_fold_tools(mcp, cfg, knowledge)
     if "simulation" in cfg.toolsets:
         simulate = register_simulation_tools(mcp, client, cfg)
     if "vision" in cfg.toolsets:

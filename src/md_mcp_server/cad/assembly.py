@@ -15,6 +15,10 @@ def suggested(roles):
     if "Panel" in roles and roles <= {"Support", "Panel", "Return"}:
         return [[r] for r in ("Support", "Panel", "Return") if r in roles]
     for labels in (
+        {"Pocket"},
+        {"HoodLiningL", "HoodLiningR"},
+        {"HoodL", "HoodR"},
+        {"HemFront", "HemBack"},
         {"WrapFront"},
         {"FallFront", "FallBack"},
         {"NotchCollar"},
@@ -79,6 +83,11 @@ def assembly_steps(info, groups=None):
     # These joins involve internal lines. Surface them on the first stage
     # containing both pieces without presenting them as already sewn edges.
     for join in pending_joins(info):
+        if (
+            join["kind"] == "patch_pocket"
+            and rank[join["second"]["role"]] < rank[join["first"]["role"]]
+        ):
+            raise ValueError("Build the pocket support before or with its patch.")
         stage = max(rank[join[key]["role"]] for key in ("first", "second"))
         stages[stage].setdefault("pending_joins", []).append(join)
 
@@ -130,6 +139,8 @@ def select_stage(info, groups, index):
     if "pending_joins" in step:
         info["pending_joins"] = step["pending_joins"]
     info["patterns"] = [p for p in info["patterns"] if p["ref"] in current]
+    if "cap_seats" in info:
+        info["cap_seats"] = [seat for seat in info["cap_seats"] if seat["role"] in current]
     filter_fold_edits(info)
     info["seams"] = [
         s for s in info["seams"] if s["pattern_a"] in current and s["pattern_b"] in current

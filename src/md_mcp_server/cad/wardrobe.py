@@ -34,9 +34,12 @@ class Layer(BaseModel):
     component: Literal[
         "bodice",
         "sleeve",
+        "two_piece_sleeve",
         "collar",
         "turnover_collar",
         "gathered_raglan",
+        "relaxed_top",
+        "hood_pair",
         "neck_facing",
         "top",
         "sailor_blouse",
@@ -202,7 +205,15 @@ def plan(layers, body, unit, prefix, require_body):
                 if (
                     draft["category"] != "apparel"
                     or "Pleats" in roles
-                    or item.component in {"turnover_collar", "neck_facing", "gathered_raglan"}
+                    or item.component
+                    in {
+                        "turnover_collar",
+                        "neck_facing",
+                        "two_piece_sleeve",
+                        "gathered_raglan",
+                        "relaxed_top",
+                        "hood_pair",
+                    }
                 )
                 and not item.arrangement_points
                 else "anchors"
@@ -229,9 +240,11 @@ def plan(layers, body, unit, prefix, require_body):
         warnings = []
         if not item.attachments and item.component in (
             "collar",
+            "hood_pair",
             "turnover_collar",
             "neck_facing",
             "sleeve",
+            "two_piece_sleeve",
             "mounted_drop",
         ):
             warnings.append(
@@ -260,6 +273,13 @@ def plan(layers, body, unit, prefix, require_body):
                 continue
             if zone == "hip" and item.component == "pleated_skirt":
                 continue
+            if zone == "waist" and item.component == "relaxed_top" and dims["body_extension"]:
+                # The ease field controls the extended lower edge, not a waist section.
+                warnings.append(
+                    "Check the waist separately. Compare the extended hem and band to the "
+                    "body and any inner layers at their actual heights."
+                )
+                continue
             circumference = dims[zone] + dims[zone + "_ease"]
             if zone in previous and circumference <= previous[zone]:
                 warnings.append(
@@ -276,6 +296,10 @@ def plan(layers, body, unit, prefix, require_body):
         length = dims.get("length", dims.get("skirt_length", dims.get("leg_length", 0))) or (
             dims.get("bodice_length", 0) + dims.get("jacket_extension", 0)
         )
+        if item.component == "relaxed_top":
+            length += dims["body_extension"] + dims["hem_height"]
+        if item.component in ("sleeve", "two_piece_sleeve"):
+            length = dims["sleeve_length"]
         steps.append(
             dict(
                 request=request,
@@ -295,6 +319,8 @@ def plan(layers, body, unit, prefix, require_body):
                 finishing=draft["finishing"],
             )
         )
+        if "cap_seats" in draft:
+            steps[-1]["cap_seats"] = draft["cap_seats"]
     return dict(
         steps=steps,
         colors_applied=False,
@@ -302,6 +328,7 @@ def plan(layers, body, unit, prefix, require_body):
         procedure=[
             "Preview one request. Consider piece_stage for each supported group in assembly. Inspect four views and simulate with fresh revisions between builds.",
             "If a group has external_seams, verify both free edges and call md_add_seamlines with them before simulation. These joins are not built by the template.",
+            "For pending_joins, verify the internal guides and free openings before adding each missing seam. Do not release an unattached panel.",
             "Global reset affects ALL pieces. Only use it before any part is fitted. Verify support and coverage.",
             "Preserve prior garments. Add the next request only after reviewing the previous result.",
             "Use collision layers only for consistent nesting. Inspect crossing order, closures, silhouette and free edges.",

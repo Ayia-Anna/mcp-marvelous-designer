@@ -58,7 +58,7 @@ class StatefulMD2025Host:
     """Stateful in-memory Marvelous Designer 2025.1 simulator for Phase 2 mutation tests."""
 
     def __init__(self) -> None:
-        self.avatars: list[str] = ["FV2.1_Mia"]
+        self.avatars: list[str] = ["TestAvatar"]
         self.arrangement_points: list[dict[str, Any]] = [
             {"index": 0, "name": "Torso_Front"},
             {"index": 1, "name": "Torso_Back"},
@@ -98,7 +98,7 @@ class StatefulMD2025Host:
         self.patterns = copy.deepcopy(data["patterns"])
         self.seamlines = copy.deepcopy(data["seamlines"])
 
-    def to_host_modules(self) -> HostModules:
+    def to_host_modules(self, project_dir: Path) -> HostModules:
         host = self
 
         def export_zprj_w(path: str, _create_thumb: bool) -> str:
@@ -290,8 +290,8 @@ class StatefulMD2025Host:
             GetMajorVersion=lambda: 2025,
             GetMinorVersion=lambda: 1,
             GetPatchVersion=lambda: 107,
-            GetProjectNameW=lambda: "Phase2_Stateful_Test",
-            GetProjectFilePathW=lambda: "E:/MD_Workspace/Projects/Phase2_Stateful_Test.zprj",
+            GetProjectNameW=lambda: "TestScene",
+            GetProjectFilePathW=lambda: str(project_dir / "TestScene.zprj"),
             CheckZPRJForUnsavedChanges=lambda: False,
             NewProject=new_project,
             ResetClothArrangement=lambda: None,
@@ -347,7 +347,7 @@ def phase2_env(tmp_path: Path):
 
     host = StatefulMD2025Host()
     bridge = MarvelousDesignerMCPBridge(
-        host_modules=host.to_host_modules(),
+        host_modules=host.to_host_modules(tmp_path),
         state_dir=state_dir,
         port=0,
         require_gui_window=False,
@@ -734,7 +734,7 @@ SQUARE = [(0, 0, 0), (20, 0, 0), (20, 20, 0), (0, 20, 0)]
 @pytest.fixture
 def offline_phase2(tmp_path):
     host = StatefulMD2025Host()
-    modules = host.to_host_modules()
+    modules = host.to_host_modules(tmp_path)
     dispatcher = SceneBridgeDispatcher(
         instance_id="offline",
         instance_gen=1,

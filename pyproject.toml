@@ -26,10 +26,37 @@ dev = [
 md-mcp-server = "md_mcp_server.cli:main"
 md-mcp = "md_mcp_server.admin_cli:main"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/md_mcp_server"]
+[tool.hatch.build]
+dev-mode-dirs = ["src"]
+include = [
+    "/src/md_mcp_server/*.py",
+    "/src/md_mcp_server/_plugin/__init__.py",
+    "/src/md_mcp_server/cad/*.py",
+    "/src/md_mcp_server/cad/blocks/*.py",
+    "/src/md_mcp_server/knowledge/*.py",
+    "/src/md_mcp_server/tools/*.py",
+    "/src/md_mcp_server/vision/*.py",
+    "/src/md_mcp_server/knowledge/assembly.json",
+    "/src/md_mcp_server/knowledge/combinations.json",
+    "/src/md_mcp_server/knowledge/components.json",
+    "/src/md_mcp_server/knowledge/inspection.json",
+    "/src/md_mcp_server/knowledge/shaping.json",
+    "/src/md_mcp_server/knowledge/styles.json",
+    "/src/md_mcp_server/knowledge/support.json",
+    "/src/md_mcp_server/knowledge/volume.json",
+    "/plugin/md_bridge/*.py",
+    "/plugin/md_mcp_plugin.py",
+    "/plugin/md_phase0_probe.py",
+    "/tests/protocol/test_*.py",
+    "/tests/unit/test_*.py",
+    "/uv.lock",
+]
 
-[tool.hatch.build.targets.wheel.force-include]
+[tool.hatch.build.targets.wheel]
+exclude = ["/tests", "/uv.lock"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src/md_mcp_server" = "md_mcp_server"
 "plugin" = "md_mcp_server/_plugin"
 
 [tool.pytest.ini_options]

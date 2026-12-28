@@ -22,11 +22,11 @@ def library():
 @pytest.mark.parametrize(
     "key,term,collar_seams",
     [
-        ("style.waisted", "半圆摆", 4),
-        ("style.shirt_dress", "shirt dress", 3),
+        ("combine.split_collar", "分片小翻领", 4),
+        ("combine.continuous_collar", "continuous turnover collar", 3),
     ],
 )
-async def test_find_plan_and_preview_collared_dress(tmp_path, monkeypatch, key, term, collar_seams):
+async def test_find_plan_and_preview_collar(tmp_path, monkeypatch, key, term, collar_seams):
     monkeypatch.delenv("MD_MCP_KNOWLEDGE_DIR", raising=False)
     mcp, client = create_server(ServerConfig(state_dir=tmp_path))
     client.call = Mock(side_effect=AssertionError("Offline plan tried to use a host"))
@@ -37,14 +37,14 @@ async def test_find_plan_and_preview_collared_dress(tmp_path, monkeypatch, key, 
         return response.structured_content
 
     try:
-        hits = await call("md_search_knowledge", kind="style", query=term, category="dress")
+        hits = await call("md_search_knowledge", kind="combination", query=term)
         assert hits["results"][0]["id"] == key
         guide = (await call("md_get_construction_guide", ids=[key]))["guides"][0]
         assert "component.turnover" in guide["components"]
         assert "assembly.turnover" in guide["techniques"]
         example = guide["example_call"]
         result = await call(example["tool"], **example["arguments"])
-        assert result["dry_run"] and result["combination"] == guide["combination"]
+        assert result["dry_run"] and result["combination"] == guide["id"] == key
         face, lining = [s for s in result["schedule"] if s["block"] == "collar"]
         assert len(face["external_seams"]) == collar_seams
         assert not lining["external_seams"]
@@ -101,8 +101,7 @@ def test_derived_lengths_track_body_and_current_block_overrides(library, body):
         metrics = shell["metrics_mm"]
         net = body["waist"] + 62
         assert not plan["defaulted_bindings"]
-        assert requests["collar"]["front_neck"] == metrics["front_neck"]
-        assert requests["collar"]["back_neck"] == metrics["back_neck"]
+        assert "collar" not in requests
         assert all(not join["gather"] for join in plan["joins"])
         for join in plan["joins"]:
             assert join["support_mm"] == pytest.approx(join["attach_mm"], abs=0.5)
@@ -110,14 +109,9 @@ def test_derived_lengths_track_body_and_current_block_overrides(library, body):
             assert requests["sleeves"]["armhole"] == metrics["armhole"]
             assert requests["skirt"]["waist_ease"] == 62
             assert requests["skirt"]["sweep"] == 0.5
-            assert requests["waist_trim"]["support_length"] == net
-            for cuff in ("cuff_l", "cuff_r"):
-                assert requests[cuff]["support_length"] == requests["sleeves"]["cuff"]
+            assert set(requests) == {"shell", "sleeves", "skirt"}
         else:
-            assert requests["sleeves"]["armhole"] > metrics["armhole"]
-            assert requests["shell"]["front_neck_shape"] == "v"
-            assert requests["facing"]["back_neck"] == metrics["back_neck"]
-            assert requests["facing"]["back_neck_depth"] == 37
+            assert set(requests) == {"shell", "back", "front_r", "front_l"}
             parts = ("back", "front_r", "front_l")
             assert sum(requests[k]["support_length"] for k in parts) == net
             assert all(requests[k]["fullness"] > 1 for k in parts)
@@ -128,14 +122,53 @@ def test_derived_lengths_track_body_and_current_block_overrides(library, body):
             assert [len(s["external_seams"]) for s in stages] == [0, 1, 1]
             assert "shaping.tuck" in plan["techniques"]
 
+    def preview(key):
+        plan = library.construction(
+            key,
+            body=body,
+            parameters={"shell": {"waist_ease": 62, "back_neck_depth": 37}},
+            require_body=True,
+        )
+        requests = {s["block"]: s["request"]["parameters"] for s in plan["steps"]}
+        shell = generate("bodice", body=body, parameters=requests["shell"])
+        return requests, shell["metrics_mm"]
+
+    for key in ("combine.split_collar", "combine.continuous_collar"):
+        req, measured = preview(key)
+        assert set(req) == {"shell", "collar"}
+        for edge in ("front_neck", "back_neck"):
+            assert req["collar"][edge] == measured[edge]
+    req, measured = preview("combine.back_facing")
+    assert req["facing"]["back_neck"] == measured["back_neck"]
+    assert req["facing"]["back_neck_depth"] == 37
+    req, measured = preview("combine.waist_trim")
+    assert req["waist_trim"]["support_length"] == measured["finished_waist"] == body["waist"] + 62
+    req, measured = preview("combine.cap_tucks")
+    for arc in ("front_armhole", "back_armhole"):
+        assert req["sleeves"][arc] > measured[arc]
+
+
+@pytest.mark.parametrize(
+    "key,term", [("style.waisted", "半圆摆"), ("style.shirt_dress", "shirt dress")]
+)
+def test_waist_plans_do_not_bundle_finishes(library, key, term):
+    hits = library.search(term, "", "", 1, 0, "style", "dress")
+    assert hits["results"][0]["id"] == key
+    plan = library.construction(key)
+    assert all(step["request"]["dry_run"] for step in plan["steps"])
+    assert not {"collar", "cuff_l", "cuff_r", "facing", "waist_trim"} & {
+        s["block"] for s in plan["schedule"]
+    }
+
 
 def test_derived_parameter_override_must_still_fit(library):
-    data = library.construction("style.waisted", parameters={"sleeves": {"cuff": 310}})
-    for s in data["steps"]:
-        if s["block"].startswith("cuff_"):
-            assert s["request"]["parameters"]["support_length"] == 310
+    data = library.construction("combine.cuff_pair", parameters={"sleeves": {"cuff": 310}})
+    requests = {s["block"]: s["request"]["parameters"] for s in data["steps"]}
+    assert set(requests) == {"sleeves", "cuff_l", "cuff_r"}
+    for cuff in ("cuff_l", "cuff_r"):
+        assert requests[cuff]["support_length"] == 310
     with pytest.raises(ValueError, match="Unmatched join"):
-        library.construction("style.waisted", parameters={"collar": {"front_neck": 500}})
+        library.construction("combine.split_collar", parameters={"collar": {"front_neck": 500}})
 
 
 @pytest.mark.parametrize("difference", [-33, 0, 26])

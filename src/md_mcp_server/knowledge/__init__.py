@@ -15,10 +15,27 @@ from ..cad.tension import Grip, Pull, Scale, schedule
 from ..cad.wardrobe import Layer, plan
 from .structure import Combination, Component, Entry, Key, Record, Style, Text, resolve
 
+# Supplement schema validation for public knowledge and machine-local updates.
+# Check decoded text so string boundaries, escapes and full-width punctuation agree.
 _SOURCE = re.compile(
-    r"(?i)://|www\.|[a-z]:[\\/]|[/\\]{2}|(?:^|\s)[/~\\]|[\w-]+\.(?:md|zprj|zpac|avt|mp4|srt|png|jpg|pdf)\b|"
-    r"\b(?=[a-z0-9]{11,}\b)(?=[a-z0-9]*\d)[a-z][a-z0-9]+\b|\d{1,2}:\d{2}|[\w.-]+@[\w.-]+|教程|来源|第.{1,4}集"
+    r"(?i)://|www\.|[a-z]:[\\/]|[/\\]{2}|(?:^|\s)(?:[~/\\]|\.\.?[/\\])|"
+    r"\.[ \t]*(?:md|zprj|zpac|avt|zfab|obj|fbx|abc|blend|zip|7z|rar|mp[34]|wav|mov|"
+    r"srt|vtt|png|jpe?g|webp|psd|pdf)(?![a-z0-9_])|"
+    r"\b(?=[a-z0-9]{11,}\b)(?=[a-z0-9]*\d)[a-z][a-z0-9]+\b|\d{1,2}:\d{2}|"
+    r"[\w.-]+@[\w.-]+|教程|来源|第.{1,4}集"
 )
+
+
+def _has_reference_metadata(value):
+    if isinstance(value, str):
+        return bool(_SOURCE.search(unicodedata.normalize("NFKC", value)))
+    if isinstance(value, list):
+        return any(map(_has_reference_metadata, value))
+    if isinstance(value, dict):
+        return any(map(_has_reference_metadata, value)) or any(
+            map(_has_reference_metadata, value.values())
+        )
+    return False
 
 
 class Part(Record):
@@ -150,7 +167,7 @@ def _read(resource):
     if len(raw) > 1_000_000:
         raise ValueError("Pack too large")
     data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_no_duplicates)
-    if _SOURCE.search(json.dumps(data, ensure_ascii=False)):
+    if _has_reference_metadata(data):
         raise ValueError("Unexpected source metadata")
     pack = Pack.model_validate(data)
     entries = pack.techniques + pack.components + pack.combinations + pack.styles
@@ -182,6 +199,7 @@ class Knowledge:
         self.by_id = {}
         self.fallback = False
         self.index = {}
+        self.explicit_terms = {}
         self.templates = {}
         self.parents = {}
         for item in entries:
@@ -245,8 +263,8 @@ class Knowledge:
                 self.construction(item.id, parameters=option.parameters)
                 terms.extend((name, option.title))
         self.templates[item.id] = templates
-        terms.extend(templates)
-        self.index[item.id] = sorted({_normalize(t) for t in terms} - {""})
+        self.explicit_terms[item.id] = {_normalize(t) for t in terms} - {""}
+        self.index[item.id] = sorted(self.explicit_terms[item.id].union(map(_normalize, templates)))
 
     def construction(self, key, body=None, parameters=None, prefix="Draft", require_body=False):
         item = self.by_id.get(key)
@@ -368,17 +386,35 @@ class Knowledge:
             direct = [t for t in matches if len(t) <= len(q)]
             matched = [t for t in direct if not any(t != other and t in other for other in direct)]
             score = sum(10 + min(len(t), 12) for t in matched) + 50 * (q in direct)
+            # A template is indexed on every compatible detail. For an exact
+            # template lookup, keep the buildable entry points on the first page.
+            if (
+                q in direct
+                and isinstance(item, (Combination, Style))
+                and any(q == _normalize(name) for name in self.templates[key])
+            ):
+                score += 1
             if not direct and matches:
                 matched = matches
                 score = 1
-            hits.append((-score, key, dict(**item.summary(), matched=matched)))
+            # A compatible template can normalize to the same words as a
+            # technique's own name. Prefer the explicit match on a score tie.
+            explicit = any(t in self.explicit_terms[key] for t in matched)
+            own_preview = (
+                isinstance(item, Technique)
+                and item.preview is not None
+                and q == _normalize(item.preview.component)
+            )
+            hits.append(
+                (-score, not own_preview, not explicit, key, dict(**item.summary(), matched=matched))
+            )
         hits.sort()
         end = offset + limit
         return dict(
             categories=self.categories,
             topics=sorted({k.split(".")[0] for k in self.by_id}),
             total=len(hits),
-            results=[h[2] for h in hits[offset:end]],
+            results=[h[-1] for h in hits[offset:end]],
             next_offset=end if end < len(hits) else None,
             next_tool="md_get_construction_guide" if offset < len(hits) else None,
         )

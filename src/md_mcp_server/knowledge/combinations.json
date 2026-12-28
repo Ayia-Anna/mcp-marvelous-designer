@@ -138,8 +138,8 @@
     },
     {
       "id": "combine.opening",
-      "revision": 2,
-      "title": "分裁驳头与内贴边",
+      "revision": 4,
+      "title": "翻驳领、门襟与肩袖装配",
       "terms": [
         "驳头挂面",
         "西装",
@@ -147,26 +147,46 @@
         "外套",
         "suit",
         "blazer",
-        "seamed lapel"
+        "seamed lapel",
+        "结构外套",
+        "翻驳领外套",
+        "tailored jacket",
+        "连裁驳领",
+        "双排扣前襟",
+        "cut-on lapel",
+        "double breasted front"
       ],
       "applies": "先确定前中线和搭门。",
       "components": [
         "component.shell",
         "component.arm",
         "component.placket",
-        "component.rever"
+        "component.rever",
+        "component.vent",
+        "component.shoulder_pad",
+        "component.lining",
+        "component.trim"
       ],
       "techniques": [
         "assembly.sequence",
         "inspection.views",
-        "inspection.recovery"
+        "inspection.recovery",
+        "assembly.patch",
+        "inspection.crossing",
+        "support.release",
+        "shaping.tuck",
+        "support.native"
       ],
       "steps": [
-        "先确定前中线和搭门。",
-        "按阶段安装内贴边、分裁驳头和后领，检查翻折。"
+        "先确认内层稳定后的实际包络、前中、搭量与原碰撞设置。按实际穿着高度给胸腰臀留量。先在副本上试合基础身片，预排时关闭妨碍整理的扣合。",
+        "顺序核对前身、挂面和袖。空窿先看夹腋和肩线，装袖后复查领口牵拉及背宽。两片袖替换需另配袖山各段。外壳套入前可按 assembly.sequence 暂放外壳，入位后分步复原。",
+        "沿前后领底分别标肩点、驳折线终点和串口。另裁时先翻左右驳头，再接上领。连裁时先在前片内确定折线与翻后覆盖区。前襟有重叠时分侧检查，防止扫入对片。扣位以穿着后的自由边为准。",
+        "选分割、开衩或加衬时先改接收片并重读边号。肩垫贴身片，袖山条随袖片。上肩后分别复查胸侧松量和袖窿，外覆片入位后再看上领与袋口。",
+        "背部先选结构线与活动口。可用后中和后侧缝调整背腰差。留后中衩或在两侧分别开衩，核对衩顶到下摆的搭接。确需活动褶才局部锁定并复测展背。",
+        "逐项还原临时固定、层级和缩率，先查扣合和自然下摆，再试肩臂活动与回位。"
       ],
-      "check": "两边领缺位置对应，挂面不露。",
-      "limit": "原生开合扣件和自动滚折不在该计划内。",
+      "check": "两边领缺对应，挂面不露。检查肩端、后中、活动开口和内层，撤去辅助后继续模拟。",
+      "limit": "基础预览为缺口式领、单片袖与前贴边。戗驳、双排搭门、侧片、搭衩、内衬、肩垫、袖山条、口袋实体与原生开合扣件均需另做，当前计划不自动翻折。",
       "layers": {
         "base": {
           "component": "jacket",
@@ -176,6 +196,11 @@
             "closure": "open"
           }
         }
+      },
+      "manual_steps": {
+        "base": [
+          "先确认本阶段接收层的外包络。若另分割后中、留衩或换两片袖，需在接合前重新读边号和缝长。各阶段只核对本次新增角色，勿重排稳定内层。"
+        ]
       }
     },
     {
@@ -433,27 +458,52 @@
     },
     {
       "id": "combine.legs",
-      "revision": 1,
+      "revision": 3,
       "title": "前后裆与独立腿筒",
       "terms": [
         "分腿",
-        "four panel pants"
+        "四片裤",
+        "裤腰",
+        "裤子叠穿",
+        "上衣塞进裤腰",
+        "掖衣摆",
+        "four panel pants",
+        "tucked shirt",
+        "trouser waistband",
+        "裤腰搭头",
+        "waistband overlap"
       ],
-      "applies": "以坐裆深和臀围核对前后裆弧。",
+      "applies": "四片裤身独立闭合，可在腰口容纳内层衣摆或被外层覆盖。",
       "components": [
         "component.leg"
       ],
       "techniques": [
         "assembly.sequence",
+        "assembly.join",
+        "shaping.tuck",
+        "volume.triplet",
+        "volume.crease",
+        "support.anchor",
+        "support.native",
+        "support.release",
+        "inspection.crossing",
         "inspection.views",
         "inspection.recovery"
       ],
       "steps": [
-        "以坐裆深和臀围核对前后裆弧。",
-        "分别闭合腿筒和裆弧，按实际姿势检查腿间。"
+        "按穿着腰位、臀部及坐裆深试合裤身，核对前后伸量。按实际腿侧配内外缝，左右前片合前裆、左右后片合后裆。确认两条腿筒独立、裆下交点连续。",
+        "需要独立腰头时按 assembly.waistband 复量闭合腰线，扣除折入量与重复搭头，袋片替代区只计一次。省褶先在根部固定。按单腿分量大腿、膝、脚口前后弧，修目标区后顺内外缝。核对烫迹是否沿实穿腿轴下落。",
+        "内塞衣摆时，先让干涉的裤片、相关接缝和外覆片退出模拟。仅对干涉区可独立活动的内片沿围向暂缩，避开带扣门襟。稳定后暂冻承托片。冻结仍参与碰撞，已有穿插的层要先分开。",
+        "激活裤片及接缝，使腰头在内件之外短算，核对衣摆未从裆部穿出。另有外覆片时，待裤身稳定再暂冻并加入外片。持续叠合处按由内到外的顺序临时递增层号。",
+        "逐组解除本次冻结，恢复各片原缩率与层号，联算复拍。复原后若内层鼓出，复量接收围度、衣摆长度和扣位，避免靠持续收缩掩盖容量不足。"
       ],
-      "check": "侧缝向下，后腰不下坠。",
-      "limit": "坐姿和大步需另测。",
+      "check": "对照正、侧、背与腿间。腰口稳定、侧缝不扭，内件未越过腰头，脚口不挂鞋。复查坐姿或迈步后的回位。",
+      "limit": "预览只生成基础裤身。独立腰头、褶位、烫迹与其他穿着层需另配。反激活范围及缝线状态在宿主确认。",
+      "manual_steps": {
+        "base": [
+          "核实排布点与实际左右腿。无可靠点位或已有稳定层时关闭 auto_arrange，按 support.native 预排新片。裆上核对腰臀外包络，裆下按各腿轴分别留净空，检查内缝没有跨腿。"
+        ]
+      },
       "layers": {
         "base": {
           "component": "trousers"
@@ -462,29 +512,39 @@
     },
     {
       "id": "combine.waist",
-      "revision": 2,
+      "revision": 3,
       "title": "上下片腰线拼接",
       "terms": [
         "连腰",
         "连衣裙",
-        "waist seam"
+        "腰口拼接",
+        "腰节线",
+        "腰头接缝",
+        "waist seam",
+        "waistband seam"
       ],
-      "applies": "先稳定肩部和腰臀轮廓。",
+      "applies": "上、下片沿腰线相接，按闭省或折后净长核对接合边。",
       "components": [
         "component.shell",
         "component.pelvis"
       ],
       "techniques": [
         "assembly.sequence",
+        "assembly.join",
+        "shaping.seat",
+        "shaping.tuck",
+        "volume.triplet",
+        "inspection.material",
         "inspection.views",
         "inspection.recovery"
       ],
       "steps": [
-        "先稳定肩部和腰臀轮廓。",
-        "将前后腰口按侧缝对齐，分段检查后再联合模拟。"
+        "先定肩部支撑和腰臀轮廓，核实前中、后中、分割缝及侧缝对位。先合省，沿实际接合线逐段量净长，排除省腿、搭量和预留开口。",
+        "各段分别核对差量。需要局部回折时，只在指定区间收量，保留平段。根边自缝完成后，按折后外露边复量，避免同一份余量再抽缩。",
+        "直接拼腰时，按净长逐段对应。另加承重腰头时，分别配上口和下口，单独试支撑材料。腰口稳定后释放下片重量，检查接缝拉伸和前后腰位偏移。"
       ],
       "check": "前后腰线相合，下片不拖歪衣身。",
-      "limit": "需要穿脱时保留开口。",
+      "limit": "预览为直接拼腰。插入腰头或局部回折须另改接边和配缝。需要穿脱时保留开口。",
       "layers": {
         "base": {
           "component": "dress"
@@ -646,97 +706,52 @@
     },
     {
       "id": "combine.arc_waist",
-      "revision": 3,
+      "revision": 4,
       "title": "收省衣身与弧形接摆",
       "terms": [
         "收省接摆",
         "前后长平衡接摆",
         "半圆摆",
-        "分片小翻领",
-        "后中开口",
-        "腰缝贴带",
-        "另接翻折袖口",
+        "收腰接摆",
         "darted bodice with circular flare",
-        "split turnover collar",
-        "separate folded cuff"
+        "fitted waist seam"
       ],
-      "applies": "用肩部承重，经收省净腰衔接扇形摆片。分片翻领可让开后中开口，腰间窄贴带沿已闭合的腰缝铺设。",
+      "applies": "把合省后的净腰弧传给扇形下片，按前后袖窿弧另配袖筒。摆量和袖长分别选择。",
       "components": [
         "component.shell",
         "component.contour",
         "component.arm",
-        "component.edge_band",
-        "component.turnover",
-        "component.sector",
-        "component.trim"
+        "component.sector"
       ],
       "techniques": [
         "assembly.sequence",
         "inspection.dart_fit",
         "shaping.dart",
         "shaping.transfer",
-        "assembly.turnover",
-        "assembly.cuff",
         "volume.radial",
         "inspection.crossing",
         "inspection.views"
       ],
       "steps": [
-        "用 md_fit_darts 的 measure 按衣身松量试量，先核对 analysis 的胸腰截面、肩胛起伏和前后体表弧。将确认的 analysis.body 补齐 upper_arm 等缺量，作为 md_plan_construction 的 body。将核准的 analysis.parameters 传入 parameters.shell，保留领弧分段。胸点不明时先用腰省试样。",
-        "先校正肩点、胸围和前后腰高。省腿缝合后分前后量腰弧，后中开口的位置和长度由穿脱净空决定。若延伸到下摆片，后片也要分开并对齐开口止点。",
-        "单层衣身解除支撑后用 review 检查腰位和省尖。调整前后长或分省后重跑计划，按前后袖窿各自实弧配短袖。袖长只到接带线，另裁闭环带按翻回后的高度和叠层厚度定宽。先接一侧长边，再翻折并固定内口。",
-        "分片翻领沿前后半领弧接合，后中两端留开。先稳定领面，配上镜像里领后再封领根，检查折线与领尖。",
-        "扇片 sweep 按整圈计，0.5 生成两个四分之一圆的摆片。按合省后腰弧标侧缝、中心和省口位置，逐段拼腰。待衣身和裙摆共同稳定后再沿腰缝铺窄贴带。"
+        "用 md_fit_darts 的 measure 按衣身松量试量，先核对 analysis 的胸腰截面、肩胛起伏和前后体表弧。将确认的 analysis.body 补齐 upper_arm 等缺量，作为 md_plan_construction 的 body。将核准的 analysis.parameters 传入 parameters.shell。胸点不明时先用腰省试样。",
+        "先校正肩点、胸围和腰线平衡。逐段量闭省后的腰弧，按穿脱路径决定是否分割。单层自由续算后再用 review 检查腰位和省尖。",
+        "按实测前后弧分别匹配袖山。袖长与袖口净围以实际停靠处为准，接袖后复查腰线。",
+        "按合省净腰接扇片，sweep 取整圈的比例。先对齐中心、侧缝和省脚，再逐段匹配接缝。下片稳定后检查前后垂长。"
       ],
-      "check": "撤掉临时支撑后腰线不被向下拖斜，翻折袖口不束臂，翻领与窄贴带避开后中开口。",
-      "limit": "计划生成收省衣身、袖筒、袖口带、双层翻领、弧摆和贴带的预览。后中开口与开合件、袖口回折、里领封口、分段腰缝和贴带固定须另做。外接缝为待执行候选，改版后先重查边号。",
+      "check": "解除辅助后腰线稳定，袖窿可活动，摆片没有偏转或局部拉扯。",
+      "limit": "预览包含衣身、配弧袖筒与弧摆。分段腰缝、穿脱开口和收边另做。所有跨片接缝需核对实际边号后执行。",
       "layers": {
         "shell": {
           "component": "bodice",
           "placement": "manual",
           "parameters": {
             "waist_ease": 48,
-            "dart_intake": 14,
-            "neck_partition": "both"
+            "dart_intake": 14
           }
         },
         "sleeves": {
           "component": "sleeve",
-          "placement": "attached",
-          "parameters": {
-            "sleeve_length": 245
-          }
-        },
-        "cuff_r": {
-          "component": "fullness_panel",
-          "placement": "attached",
-          "parameters": {
-            "length": 52,
-            "close_sides": 1
-          }
-        },
-        "cuff_l": {
-          "component": "fullness_panel",
-          "placement": "attached",
-          "parameters": {
-            "length": 52,
-            "close_sides": 1
-          }
-        },
-        "collar": {
-          "component": "turnover_collar",
-          "placement": "attached",
-          "parameters": {
-            "collar_layout": "split",
-            "fall_depth": 48,
-            "roll_depth": 15,
-            "point_extension": 8,
-            "collar_flare": 32
-          },
-          "piece_groups": [
-            ["CollarLeft", "CollarRight"],
-            ["CollarLeftFacing", "CollarRightFacing"]
-          ]
+          "placement": "attached"
         },
         "skirt": {
           "component": "circle_skirt",
@@ -744,52 +759,58 @@
           "overlap_zones": [],
           "parameters": {
             "sweep": 0.5,
-            "skirt_length": 620,
             "hem_band": 0
-          }
-        },
-        "waist_trim": {
-          "component": "fullness_panel",
-          "placement": "attached",
-          "parameters": {
-            "length": 24
           }
         }
       },
       "dimensions": {
-        "sleeves.armhole": {"from_block": "shell", "measurement": "armhole"},
-        "sleeves.front_armhole": {"from_block": "shell", "measurement": "front_armhole"},
-        "sleeves.back_armhole": {"from_block": "shell", "measurement": "back_armhole"},
-        "sleeves.cuff": {"measurement": "upper_arm", "ease_mm": 42},
-        "collar.front_neck": {"from_block": "shell", "measurement": "front_neck"},
-        "collar.back_neck": {"from_block": "shell", "measurement": "back_neck"},
-        "skirt.waist_ease": {"from_block": "shell", "measurement": "waist_ease"},
-        "waist_trim.support_length": {"from_block": "shell", "measurement": "finished_waist"}
+        "sleeves.armhole": {
+          "from_block": "shell",
+          "measurement": "armhole"
+        },
+        "sleeves.front_armhole": {
+          "from_block": "shell",
+          "measurement": "front_armhole"
+        },
+        "sleeves.back_armhole": {
+          "from_block": "shell",
+          "measurement": "back_armhole"
+        },
+        "skirt.waist_ease": {
+          "from_block": "shell",
+          "measurement": "waist_ease"
+        }
       },
       "joins": [
-        {"support": "shell.Front.arm_r", "attach": "sleeves.SleeveR.cap_front"},
-        {"support": "shell.Back.arm_l", "attach": "sleeves.SleeveR.cap_back"},
-        {"support": "shell.Front.arm_l", "attach": "sleeves.SleeveL.cap_front"},
-        {"support": "shell.Back.arm_r", "attach": "sleeves.SleeveL.cap_back"},
-        {"support": "sleeves.SleeveR.cuff", "attach": "cuff_r.Panel.top"},
-        {"support": "sleeves.SleeveL.cuff", "attach": "cuff_l.Panel.top"},
-        {"support": "shell.Front.neck_r", "attach": "collar.CollarLeft.neck_front"},
-        {"support": "shell.Back.neck_l", "attach": "collar.CollarLeft.neck_back"},
-        {"support": "shell.Front.neck_l", "attach": "collar.CollarRight.neck_front"},
-        {"support": "shell.Back.neck_r", "attach": "collar.CollarRight.neck_back"}
+        {
+          "support": "shell.Front.arm_r",
+          "attach": "sleeves.SleeveR.cap_front"
+        },
+        {
+          "support": "shell.Back.arm_l",
+          "attach": "sleeves.SleeveR.cap_back"
+        },
+        {
+          "support": "shell.Front.arm_l",
+          "attach": "sleeves.SleeveL.cap_front"
+        },
+        {
+          "support": "shell.Back.arm_r",
+          "attach": "sleeves.SleeveL.cap_back"
+        }
       ],
       "manual_steps": {
-        "shell": ["沿后中分片并处理开口，重查肩线、后领弧和省后净腰。若后片已分割，所有指向 Back 的候选须按新片重配。"],
-        "cuff_r": ["标出右袖口带翻折线，翻回后处理内口。"],
-        "cuff_l": ["标出左袖口带翻折线，翻回后处理内口。"],
-        "collar": ["逐层复核当前支撑、领根和翻折方向。里层到位后封领根，勿跨后中开口。"],
-        "skirt": ["按省后腰线分段接合前后腰弧，避开省腿及穿脱开口。"],
-        "waist_trim": ["按成衣腰缝复量贴带长，遇开口断开，分段贴缝上下边。保留衣身和摆片之间的承力腰缝。"]
+        "shell": [
+          "核对合省净腰、肩线和实际袖窿。按穿脱路径确定开口位置，若已分割，重配所有相关候选缝。"
+        ],
+        "skirt": [
+          "按省后腰线分段接合前后腰弧，避开省腿及穿脱开口。"
+        ]
       }
     },
     {
       "id": "combine.tucked_opening",
-      "revision": 2,
+      "revision": 3,
       "title": "通长对襟与分区捏褶",
       "terms": [
         "通长门襟",
@@ -798,24 +819,15 @@
         "split dart with tucks",
         "对襟接摆",
         "局部捏褶",
-        "蓬袖接摆",
-        "袖山捏褶",
-        "连裁袖口",
-        "连片尖翻领",
         "full length front opening",
-        "localized tucks",
-        "puffed sleeve with integral cuff"
+        "localized tucks"
       ],
-      "applies": "前中开口跨过接缝，前片分左右，后片连续。袖山和腰弧只在划定的区间吸收余量，保持开口与腋下平顺。",
+      "applies": "开口跨过腰线时，用整后片和左右前片分配净腰与局部褶量。避开搭门和侧缝。",
       "components": [
         "component.shell",
         "component.contour",
-        "component.arm",
-        "component.edge_band",
-        "component.sector",
-        "component.placket",
-        "component.turnover",
-        "component.neck_facing"
+        "component.gather",
+        "component.placket"
       ],
       "techniques": [
         "assembly.sequence",
@@ -823,103 +835,102 @@
         "shaping.dart",
         "shaping.transfer",
         "shaping.tuck",
-        "assembly.turnover",
-        "assembly.neck_facing",
         "assembly.facing",
         "assembly.closure",
-        "support.elastic",
         "inspection.crossing",
         "inspection.views"
       ],
       "steps": [
-        "用 md_fit_darts 的 measure 复核胸点、腰线与前后体表弧。将核准的 analysis.body 补齐 upper_arm 等缺量后传给 md_plan_construction 的 body，将 analysis.parameters 中确认的衣身参数传入 parameters.shell。保留 V 领和前领分段。",
+        "用 md_fit_darts 的 measure 复核胸点、腰线与前后体表弧。将核准的衣身尺寸传给 md_plan_construction 的 body，将 analysis.parameters 中确认的衣身参数传入 parameters.shell。根据开口位置选择领形和分段。",
         "有可靠胸点时在 shell 设 shaping=side_bust，传 apex_above_waist、dart_spacing 和 0 < transfer_ratio < 1，预览腰胸省共存。查省尖退量、闭省净长与侧缝。缺乏胸点时保留腰省，补测后再转省。",
-        "先在单层试样上用 review 检查前后平衡。沿 V 形顶点下方分开前中，两边从领口到下摆统一门襟宽、搭量及翻折方向。复量重叠区，搭门和设计褶区排除在自动纠错之外。",
-        "衣身稳定后按袖窿实长预算袖山额外弧长，袖山靠肩段左右分配捏褶量，腋下不吃褶。先合褶再对肩点和前后袖窿。袖口下缘连裁翻回，两道弹性线分开试收。",
-        "将省后腰长分给整后片和左右前片，另计搭量。fullness 只用于预算展开量，勿整边抽褶。以每片 cut_top 与 support_length 的差核算捏褶总量，用分段折回保留前中、侧缝及指定的平整区。先拼侧缝、折褶，再逐段与腰弧接合。",
-        "先将连片翻领承力层接两侧前领弧和整后领弧，复查肩点。配上另一层并翻出两侧领尖。后领贴边内置，接颈线与两侧肩端，外缘留开。已占用的后领缝须明确哪一层提供接合边。",
-        "沿通襟处理贴边、折返和隐藏固定线，核对试穿开口与上下重叠。最后设置独立扣饰，检查翻折后是否漏出贴边或夹住邻层。"
+        "检查单层的前后平衡。沿前中分开，复量净腰和前中位置，另留搭量及折边。上下一致的开合线优先于均分腰围。",
+        "初始按对称净腰分配后片和左右前片。若前后腰弧不同，分别以各段合省净长覆盖 support_length。按展开长减接收长预算各片褶量，标出平整区，按实际弧长分段合褶。",
+        "先对侧缝，复核前中开合线后逐段接腰，保留门襟活动量。临时固定撤去后检查前中和下摆。"
       ],
-      "check": "局部褶量在指定区间释放，袖口有活动余量。前中线越过腰缝连续，后领外缘可浮动，成衣承力不依赖扣饰。",
-      "limit": "默认预览为 V 领整前片与腰省。传入实测胸点和分省参数后可预览部分转省。袖筒仅预留额外袖山弧长。前中开片、袖山与摆片的局部捏褶和接合、袖口内线弹性及折回、门襟贴边与隐缝、独立扣饰、里领封口和后领贴边固定须另做。分片和省道改变后重查边号。",
+      "check": "前中线跨腰缝连续，腰褶在预定区间释放，侧缝和开口平顺。",
+      "limit": "预览为整前身和分区下片，侧缝为候选。前中分片、搭门、开合件、局部折褶和分段接腰另做。",
       "layers": {
         "shell": {
           "component": "bodice",
           "placement": "manual",
           "parameters": {
             "neck_partition": "front",
-            "front_neck_shape": "v",
-            "front_neck_depth": 138,
             "waist_ease": 60,
-            "dart_intake": 18
-          }
-        },
-        "sleeves": {
-          "component": "sleeve",
-          "placement": "manual",
-          "parameters": {
-            "sleeve_length": 300,
-            "arm_ease": 90
+            "dart_intake": 16
           }
         },
         "back": {
           "component": "fullness_panel",
           "placement": "manual",
-          "parameters": {"length": 660, "spread_deg": 60, "fullness": 1.2}
+          "parameters": {
+            "length": 480,
+            "fullness": 1.25
+          }
         },
         "front_r": {
           "component": "fullness_panel",
           "placement": "manual",
-          "parameters": {"length": 660, "spread_deg": 30, "fullness": 1.2}
+          "parameters": {
+            "length": 480,
+            "fullness": 1.25
+          }
         },
         "front_l": {
           "component": "fullness_panel",
           "placement": "manual",
-          "parameters": {"length": 660, "spread_deg": 30, "fullness": 1.2}
-        },
-        "collar": {
-          "component": "turnover_collar",
-          "placement": "attached",
           "parameters": {
-            "collar_layout": "continuous",
-            "fall_depth": 68,
-            "roll_depth": 20,
-            "point_extension": 45,
-            "collar_flare": 50
+            "length": 480,
+            "fullness": 1.25
           }
-        },
-        "facing": {
-          "component": "neck_facing",
-          "placement": "manual"
         }
       },
       "dimensions": {
-        "sleeves.armhole": {"from_block": "shell", "measurement": "armhole", "ease_mm": 44},
-        "sleeves.cuff": {"measurement": "upper_arm", "ease_mm": 74},
-        "back.support_length": {"from_block": "shell", "measurement": "finished_waist", "factor": 0.5},
-        "front_r.support_length": {"from_block": "shell", "measurement": "finished_waist", "factor": 0.25},
-        "front_l.support_length": {"from_block": "shell", "measurement": "finished_waist", "factor": 0.25},
-        "collar.front_neck": {"from_block": "shell", "measurement": "front_neck"},
-        "collar.back_neck": {"from_block": "shell", "measurement": "back_neck"},
-        "facing.back_neck": {"from_block": "shell", "measurement": "back_neck"},
-        "facing.back_neck_depth": {"from_block": "shell", "measurement": "back_neck_depth"}
+        "back.support_length": {
+          "from_block": "shell",
+          "measurement": "finished_waist",
+          "factor": 0.5
+        },
+        "front_r.support_length": {
+          "from_block": "shell",
+          "measurement": "finished_waist",
+          "factor": 0.25
+        },
+        "front_l.support_length": {
+          "from_block": "shell",
+          "measurement": "finished_waist",
+          "factor": 0.25
+        }
       },
       "joins": [
-        {"support": "back.Panel.left", "attach": "front_r.Panel.right"},
-        {"support": "back.Panel.right", "attach": "front_l.Panel.left"},
-        {"support": "shell.Front.neck_r", "attach": "collar.Collar.neck_front_l"},
-        {"support": "shell.Back.neck", "attach": "collar.Collar.neck_back"},
-        {"support": "shell.Front.neck_l", "attach": "collar.Collar.neck_front_r"}
+        {
+          "support": "back.Panel.left",
+          "attach": "front_r.Panel.right"
+        },
+        {
+          "support": "back.Panel.right",
+          "attach": "front_l.Panel.left"
+        }
       ],
-      "settle_together": [["back", "front_r", "front_l"]],
+      "settle_together": [
+        [
+          "back",
+          "front_r",
+          "front_l"
+        ]
+      ],
       "manual_steps": {
-        "shell": ["先核对省腿缝合和分省结果。前中分片，预留搭量、贴边与试穿固定点。复量净腰、前后领弧及袖窿。"],
-        "sleeves": ["只在袖山分段收完额外弧长，依肩点和腋点配接袖窿。在连裁袖口画两道弹性内线并折回下缘。按 support.elastic 分别设置两道缩率。已核实原值的单段开放直线可用 md_prepare_fold_copy 编辑新副本，其他情况在 MD 中设置。"],
-        "back": ["按实际后腰复量，局部合褶并对位后腰，待左右前片连接后再释放。"],
-        "front_r": ["前中留开，另加搭量与折返量。先合右侧局部褶，配对腰口和侧缝。"],
-        "front_l": ["左侧按实际腰弧配褶。复查前后腰缝、前中开口和贴边位置，上下门襟对齐再联算。"],
-        "collar": ["按已分开的前片重配前领边号，复量左右实际接缝。承力层接身，覆合层翻回，避免重复占用身片领口。"],
-        "facing": ["复核贴边肩端降量。沿可用领根层固定颈线与两侧肩端，外缘开放。完成通长门襟贴边和隐缝，再按试穿结果装独立扣饰。"]
+        "shell": [
+          "先核对省腿缝合和分省结果。前中分片，预留搭量、贴边与试穿固定点。复量净腰、前后领弧及袖窿。"
+        ],
+        "back": [
+          "按实际后腰复量，局部合褶并对位后腰，待左右前片连接后再释放。"
+        ],
+        "front_r": [
+          "前中留开，另加搭量与折返量。先合右侧局部褶，配对腰口和侧缝。"
+        ],
+        "front_l": [
+          "左侧按实际腰弧配褶。复查前后腰缝、前中开口和贴边位置，上下门襟对齐再联算。"
+        ]
       }
     },
     {
@@ -1613,6 +1624,627 @@
         "base": {
           "component": "pillowcase"
         }
+      }
+    },
+    {
+      "id": "combine.relaxed",
+      "revision": 2,
+      "title": "外延肩线配装袖与独立收口",
+      "terms": [
+        "宽松上衣",
+        "落肩卫衣",
+        "落肩袖上衣",
+        "套头衫",
+        "连帽上衣",
+        "帽衫组合",
+        "针织上衣",
+        "落肩组合",
+        "relaxed top",
+        "dropped shoulder top",
+        "drop shoulder pullover",
+        "hooded top",
+        "sweatshirt assembly"
+      ],
+      "applies": "按肩线、袖底和摆口分阶段穿着，可选连帽、里层和贯通贴袋。",
+      "components": [
+        "component.shell",
+        "component.arm",
+        "component.edge_band",
+        "component.hood",
+        "component.pocket"
+      ],
+      "techniques": [
+        "shaping.shoulder",
+        "inspection.underarm",
+        "assembly.sequence",
+        "support.native",
+        "assembly.native",
+        "inspection.views",
+        "inspection.crossing",
+        "support.release"
+      ],
+      "steps": [
+        "先量体和实际内层。用 shell 的 shoulder_extension 沿肩斜外延，按下摆高度复量腰下围，检查支撑与净空。先合前后身，核对两侧窿形。",
+        "袖筒沿各自臂轴排列，核对前后弧与肩点、袖底和侧缝。先看接袖后腋区，再接袖口和摆带，分别检查手掌与躯干的穿脱路径。",
+        "需要连帽时在 parameters.shell 设 hood_enabled=1，分段核对帽底和领口。先验单层，双层再设 hood_lining=1。先给内层留空间，在帽面完全塌落前放好里片。",
+        "需要贴袋时在 parameters.shell 设 pocket_enabled=1，核实主面和袋片净空，按 patch_pocket 的待接缝补齐承重段并保留两入口。每组接合稳定后撤去临时固定，续算核对四视图。"
+      ],
+      "check": "在相同站姿下比较各阶段侧缝、肩线与腋下夹折。核对选装件的自由边与局部相交。",
+      "limit": "参数预览未测试材料回弹、实际穿脱和动态姿势。带片为单层，贴袋待缝需另核实并执行。缩缝比与材料缩率独立。",
+      "layers": {
+        "shell": {
+          "component": "relaxed_top",
+          "placement": "manual"
+        }
+      },
+      "configurations": {
+        "plain": {
+          "title": "无帽无袋套头上衣",
+          "applies": "单独检查肩袖关系与收口。另按领弧设计包边或领圈。",
+          "parameters": {
+            "shell": {
+              "hood_enabled": 0,
+              "hood_lining": 0,
+              "pocket_enabled": 0
+            }
+          }
+        },
+        "unbanded": {
+          "title": "宽袖直摆试片",
+          "applies": "暂去收口与附片，观察主体和袖身的自由落位。袖长与衣长需按意图补足。",
+          "parameters": {
+            "shell": {
+              "hood_enabled": 0,
+              "hood_lining": 0,
+              "pocket_enabled": 0,
+              "cuff_height": 0,
+              "hem_height": 0
+            }
+          }
+        },
+        "lined": {
+          "title": "双层帽无袋",
+          "applies": "在已有帽底与肩部支撑上检验内层净空和重量。",
+          "parameters": {
+            "shell": {
+              "hood_enabled": 1,
+              "hood_lining": 1,
+              "pocket_enabled": 0
+            }
+          }
+        },
+        "pouched": {
+          "title": "无帽贯通贴袋",
+          "applies": "单独核对袋位与主体承重边。",
+          "parameters": {
+            "shell": {
+              "hood_enabled": 0,
+              "hood_lining": 0,
+              "pocket_enabled": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "combine.shirting",
+      "revision": 2,
+      "title": "装袖衣身、领座与分段收口",
+      "terms": [
+        "长袖衬衣",
+        "衬衫",
+        "衬衣",
+        "袖衩衬衫",
+        "立领衬衫",
+        "衬衫领",
+        "shirt construction",
+        "button up shirt",
+        "shirt",
+        "shirt cuffs",
+        "后过肩衬衫",
+        "yoked shirt"
+      ],
+      "applies": "带座领的装袖上衣，基础闭合版可另做开襟、袖衩和克夫。",
+      "components": [
+        "component.shell",
+        "component.back_yoke",
+        "component.stand",
+        "component.arm",
+        "component.placket",
+        "component.vent",
+        "component.edge_band"
+      ],
+      "techniques": [
+        "assembly.join",
+        "inspection.crossing",
+        "support.release",
+        "inspection.recovery",
+        "support.native"
+      ],
+      "steps": [
+        "先核对肩斜、躯干净围和着装姿势。基础模板前中闭合。若做可开襟，先在副本分开前中，按原中线分配搭门和贴边，领座及翻片前中也须留口。左右主体可联动，扣与眼、贴边、镜像缝线分别检查。",
+        "需要后过肩时先标后袖窿、后领和肩缝接点。把过肩接回后身，保留下段的褶量。合并量取过肩和后身各自贡献的后窿净弧，按分段配袖。",
+        "稳定肩与侧缝，先试空袖窿。保留两侧腋点与肩点标记，配袖山前后弧，恢复接合后再看领口与后背。按腕位和成品克夫高度复量袖长。",
+        "要袖衩时先保持活动口，再闭局部褶脚。按相邻层净边接克夫，跳过折入和重复搭量，补上衩顶止缝。先确定覆盖方向再扣。",
+        "复量前后领底。先装领座，需挂件时在盖领前按支撑边预留接口。最后翻盖领面，检查解除临时约束后的扣线与屈肘净空。"
+      ],
+      "check": "前中、后中不扭，领座接续，腕口通过。复查袖衩开口和动作后扣件是否陷进内侧。",
+      "limit": "top 预览到闭合衣身、单片袖、领座和可选翻片。开襟、育克、克夫、袖衩、袖褶和可开合扣件需在 MD 另做。分片后按实片重配接缝，旧边号失效。",
+      "layers": {
+        "shell": {
+          "component": "top",
+          "parameters": {
+            "fall_depth": 48
+          }
+        }
+      },
+      "configurations": {
+        "stand_only": {
+          "title": "仅领座",
+          "applies": "试领底、领高和搭接净空。",
+          "parameters": {
+            "shell": {
+              "fall_depth": 0
+            }
+          }
+        },
+        "with_fall": {
+          "title": "另接翻片",
+          "applies": "领座定位后加盖领面。",
+          "parameters": {
+            "shell": {
+              "fall_depth": 48
+            }
+          }
+        }
+      },
+      "manual_steps": {
+        "shell": [
+          "本阶段如需分裁开襟、领前开口或另接袖口，先按 procedure_steps 改对应片与连接，重新量边并读回。已完成的阶段勿重复分裁。"
+        ]
+      }
+    },
+    {
+      "id": "combine.sleeveless",
+      "revision": 2,
+      "title": "无袖开襟与分区里层",
+      "terms": [
+        "无袖开襟",
+        "合体背心",
+        "马甲",
+        "坎肩",
+        "waistcoat",
+        "tailored vest",
+        "sleeveless vest",
+        "分区衬里",
+        "lined waistcoat"
+      ],
+      "applies": "以合体无袖身覆盖内件，可选择明扣搭门、分区衬里或局部贴条。",
+      "components": [
+        "component.shell",
+        "component.contour",
+        "component.placket",
+        "component.lining",
+        "component.trim"
+      ],
+      "techniques": [
+        "assembly.join",
+        "inspection.underarm",
+        "inspection.crossing",
+        "inspection.pose",
+        "support.release",
+        "inspection.recovery",
+        "support.native"
+      ],
+      "steps": [
+        "按内件稳定后的肩斜与袖根外包络定肩宽和袖窿。V 口深度同时受首扣、领下挂件和覆盖层开度约束，先核对想露出的部分，再配前后肩长。若为套入暂缩内件，分步恢复后复量外件净围。",
+        "先查腰背鼓包在哪一层，再分别处理侧腰或局部双尖省。原前中线作扣合基准，分裁后延伸斜口与搭门，选定上襟方向并替换临时中缝。",
+        "如需横跨省道的袋唇，先闭省对齐标线，再按有效净长接贴条。尖摆、扣距与袋位分开校验。",
+        "下摆覆盖腰头时，以实穿腰头上缘和前襟分叉最高点检查覆盖，另看末扣是否露出。需要遮住内件却露出一角时，先查下装下滑与内层堆积，再补目标区的有效落长，复核袋口和摆角。",
+        "按需选局部背衬、全片配对内层或自由里布。检查每层是否沿边固定、局部牵住或保持悬垂。需收束轮廓时先核实丝缕，再单试受约束区的有效长度。检查内层扣件、腰带与面料是否被夹住。"
+      ],
+      "check": "恢复临时缩率后复查后腰堆积、前襟斜拉、肩长、袖窿与内件袖筒的净空。",
+      "limit": "bodice 预览无袖 V 领基础块，分领弧不会分开前中。下摆长度、搭门、扣件、双尖省、贴袋和里层按需另做。",
+      "layers": {
+        "shell": {
+          "component": "bodice",
+          "parameters": {
+            "neck_partition": "front",
+            "front_neck_shape": "v",
+            "front_neck_depth": 156
+          }
+        }
+      },
+      "manual_steps": {
+        "shell": [
+          "量内件包络，先看肩与袖窿。开襟需分前片加搭量并重新接合，按需要另加省和里层。"
+        ]
+      }
+    },
+    {
+      "id": "combine.split_collar",
+      "revision": 1,
+      "title": "分片翻领与四段领弧",
+      "terms": [
+        "分片小翻领",
+        "分片翻领",
+        "split turnover collar",
+        "split collar fitting"
+      ],
+      "applies": "前后领分别在中线分段，左右领片可在后中独立收头。",
+      "components": [
+        "component.shell",
+        "component.turnover"
+      ],
+      "techniques": [
+        "assembly.turnover",
+        "inspection.crossing"
+      ],
+      "steps": [
+        "用实际衣身参数预览 shell，按肩点核实前后领弧。已有衣身时只用它校核尺寸，勿重复生成支撑片。",
+        "按分段领根复核每一条候选缝。领面接合后再安放里领。根据颈侧净空独立选择领尖、翻折深度和外口展量。"
+      ],
+      "check": "左右肩点对齐，翻折后领根没有被重复缝住，外口可自由落下。",
+      "limit": "改过开口或肩线后须重测各段。内层封口与原生折角另行处理。",
+      "layers": {
+        "shell": {
+          "component": "bodice",
+          "placement": "manual",
+          "parameters": {
+            "neck_partition": "both"
+          }
+        },
+        "collar": {
+          "component": "turnover_collar",
+          "placement": "attached",
+          "parameters": {
+            "collar_layout": "split"
+          },
+          "piece_groups": [
+            [
+              "CollarLeft",
+              "CollarRight"
+            ],
+            [
+              "CollarLeftFacing",
+              "CollarRightFacing"
+            ]
+          ]
+        }
+      },
+      "dimensions": {
+        "collar.front_neck": {
+          "from_block": "shell",
+          "measurement": "front_neck"
+        },
+        "collar.back_neck": {
+          "from_block": "shell",
+          "measurement": "back_neck"
+        }
+      },
+      "joins": [
+        {
+          "support": "shell.Front.neck_r",
+          "attach": "collar.CollarLeft.neck_front"
+        },
+        {
+          "support": "shell.Back.neck_l",
+          "attach": "collar.CollarLeft.neck_back"
+        },
+        {
+          "support": "shell.Front.neck_l",
+          "attach": "collar.CollarRight.neck_front"
+        },
+        {
+          "support": "shell.Back.neck_r",
+          "attach": "collar.CollarRight.neck_back"
+        }
+      ],
+      "manual_steps": {
+        "collar": [
+          "先核对本阶段的接合端点、领根占用和外缘翻折方向。里领就位后再封口，避开需保持自由的开口。"
+        ]
+      }
+    },
+    {
+      "id": "combine.continuous_collar",
+      "revision": 1,
+      "title": "连片翻领与三段领弧",
+      "terms": [
+        "连片翻领",
+        "连片尖翻领",
+        "continuous turnover collar",
+        "continuous collar fitting"
+      ],
+      "applies": "前领分段，后领连贯。前端搭量和领尖造型分别确定。",
+      "components": [
+        "component.shell",
+        "component.turnover"
+      ],
+      "techniques": [
+        "assembly.turnover",
+        "inspection.crossing"
+      ],
+      "steps": [
+        "用实际衣身参数预览 shell，按肩点核实前后领弧。已有衣身时只用它校核尺寸，勿重复生成支撑片。",
+        "按分段领根复核每一条候选缝。领面接合后再安放里领。根据颈侧净空独立选择领尖、翻折深度和外口展量。"
+      ],
+      "check": "左右肩点对齐，翻折后领根没有被重复缝住，外口可自由落下。",
+      "limit": "改过开口或肩线后须重测各段。内层封口与原生折角另行处理。",
+      "layers": {
+        "shell": {
+          "component": "bodice",
+          "placement": "manual",
+          "parameters": {
+            "neck_partition": "front"
+          }
+        },
+        "collar": {
+          "component": "turnover_collar",
+          "placement": "attached",
+          "parameters": {
+            "collar_layout": "continuous"
+          }
+        }
+      },
+      "dimensions": {
+        "collar.front_neck": {
+          "from_block": "shell",
+          "measurement": "front_neck"
+        },
+        "collar.back_neck": {
+          "from_block": "shell",
+          "measurement": "back_neck"
+        }
+      },
+      "joins": [
+        {
+          "support": "shell.Front.neck_r",
+          "attach": "collar.Collar.neck_front_l"
+        },
+        {
+          "support": "shell.Back.neck",
+          "attach": "collar.Collar.neck_back"
+        },
+        {
+          "support": "shell.Front.neck_l",
+          "attach": "collar.Collar.neck_front_r"
+        }
+      ],
+      "manual_steps": {
+        "collar": [
+          "先核对本阶段的接合端点、领根占用和外缘翻折方向。里领就位后再封口，避开需保持自由的开口。"
+        ]
+      }
+    },
+    {
+      "id": "combine.back_facing",
+      "revision": 1,
+      "title": "后领贴边随领弧配长",
+      "terms": [
+        "后领净边",
+        "后领贴边配长",
+        "back facing fit",
+        "back neck facing"
+      ],
+      "applies": "根据当前衣身的后领深、后领弧设计净边。",
+      "components": [
+        "component.shell",
+        "component.neck_facing"
+      ],
+      "techniques": [
+        "assembly.neck_facing"
+      ],
+      "steps": [
+        "先用 shell 核对领弧和肩线，已有衣身时不要重复裁制。",
+        "复量分段弧长、贴边宽和肩端位置，再按实际可用的领口层固定。"
+      ],
+      "check": "肩端平顺，后领净长未被拉短。",
+      "limit": "未自动分割贴边或完成与前挂面的连接。",
+      "layers": {
+        "shell": {
+          "component": "bodice",
+          "placement": "manual",
+          "parameters": {}
+        },
+        "facing": {
+          "component": "neck_facing",
+          "placement": "manual"
+        }
+      },
+      "dimensions": {
+        "facing.back_neck": {
+          "from_block": "shell",
+          "measurement": "back_neck"
+        },
+        "facing.back_neck_depth": {
+          "from_block": "shell",
+          "measurement": "back_neck_depth"
+        }
+      },
+      "manual_steps": {
+        "facing": [
+          "核对肩端落差、领弧和可用的接收边后分段固定，外缘留开。"
+        ]
+      }
+    },
+    {
+      "id": "combine.waist_trim",
+      "revision": 1,
+      "title": "合省净腰与开放贴带",
+      "terms": [
+        "腰缝贴带",
+        "腰贴带配长",
+        "applied waist trim",
+        "waist tape fitting"
+      ],
+      "applies": "沿闭省后的接合线制独立窄带，宽度由贴合范围决定。",
+      "components": [
+        "component.shell",
+        "component.trim"
+      ],
+      "techniques": [
+        "assembly.trim",
+        "shaping.dart"
+      ],
+      "steps": [
+        "按实测衣身参数合省，沿贴合线复量。从现有身片取长时只预览 shell。",
+        "检查上下贴合弧差。贴带有开口时分别收头，弧差较大时另裁弧形带。"
+      ],
+      "check": "贴带平顺，开合与活动不受限。",
+      "limit": "开放直条仅提供净长，挂接位置、分段与搭量另定。",
+      "layers": {
+        "shell": {
+          "component": "bodice",
+          "placement": "manual",
+          "parameters": {
+            "dart_intake": 12
+          }
+        },
+        "waist_trim": {
+          "component": "fullness_panel",
+          "placement": "attached",
+          "parameters": {
+            "length": 24
+          }
+        }
+      },
+      "dimensions": {
+        "waist_trim.support_length": {
+          "from_block": "shell",
+          "measurement": "finished_waist"
+        }
+      },
+      "manual_steps": {
+        "waist_trim": [
+          "按成衣腰缝复量贴带长，遇开口断开，分段贴缝上下边。保留衣身和摆片之间的承力腰缝。"
+        ]
+      }
+    },
+    {
+      "id": "combine.cuff_pair",
+      "revision": 1,
+      "title": "袖口实长配对独立收口带",
+      "terms": [
+        "另接翻折袖口",
+        "闭环袖带",
+        "separate folded cuff",
+        "paired cuffs"
+      ],
+      "applies": "左右袖端各自接带，按使用部位和穿脱路径选取开口围长。",
+      "components": [
+        "component.arm",
+        "component.edge_band"
+      ],
+      "techniques": [
+        "assembly.cuff",
+        "assembly.join"
+      ],
+      "steps": [
+        "按衣身实量弧长给 sleeves 设置 front_armhole 和 back_armhole。袖长量至接带线，cuff 取实测围长与所需松量之和。",
+        "按两只袖筒的下口分别配带。若翻回，核对成品带高与折回厚度，先接外缘，再处理内口。"
+      ],
+      "check": "通过手掌后收口稳定，左右袖底不扭转。",
+      "limit": "当前闭环不含开衩，折回与内口固定另做。",
+      "layers": {
+        "sleeves": {
+          "component": "sleeve",
+          "placement": "attached",
+          "parameters": {}
+        },
+        "cuff_r": {
+          "component": "fullness_panel",
+          "placement": "attached",
+          "parameters": {
+            "length": 52,
+            "close_sides": 1
+          }
+        },
+        "cuff_l": {
+          "component": "fullness_panel",
+          "placement": "attached",
+          "parameters": {
+            "length": 52,
+            "close_sides": 1
+          }
+        }
+      },
+      "joins": [
+        {
+          "support": "sleeves.SleeveR.cuff",
+          "attach": "cuff_r.Panel.top"
+        },
+        {
+          "support": "sleeves.SleeveL.cuff",
+          "attach": "cuff_l.Panel.top"
+        }
+      ],
+      "manual_steps": {
+        "cuff_r": [
+          "标出右袖口带翻折线，翻回后处理内口。"
+        ],
+        "cuff_l": [
+          "标出左袖口带翻折线，翻回后处理内口。"
+        ]
+      }
+    },
+    {
+      "id": "combine.cap_tucks",
+      "revision": 1,
+      "title": "袖山分段预留捏褶量",
+      "terms": [
+        "袖山捏褶",
+        "蓬袖",
+        "泡泡袖",
+        "puff sleeve",
+        "tucked sleeve cap"
+      ],
+      "applies": "按前后袖窿各自的实弧加设计褶量。",
+      "components": [
+        "component.shell",
+        "component.arm"
+      ],
+      "techniques": [
+        "shaping.tuck",
+        "assembly.sleeve",
+        "inspection.underarm"
+      ],
+      "steps": [
+        "用 shell 校核前后袖窿、肩点和腋点。分别确认袖山两段展开弧长与接收弧之差。",
+        "根据计划收量调整 sleeves 的 front_armhole 和 back_armhole。定位褶区，扣除设计吃势后分段合褶。"
+      ],
+      "check": "合褶后肩点对齐，腋下无额外收量。",
+      "limit": "仅预算展开弧长。捏褶分段、合褶和装袖均须另做。",
+      "layers": {
+        "shell": {
+          "component": "bodice",
+          "placement": "manual",
+          "parameters": {}
+        },
+        "sleeves": {
+          "component": "sleeve",
+          "placement": "manual",
+          "parameters": {
+            "arm_ease": 100
+          }
+        }
+      },
+      "dimensions": {
+        "sleeves.front_armhole": {
+          "from_block": "shell",
+          "measurement": "front_armhole",
+          "ease_mm": 16
+        },
+        "sleeves.back_armhole": {
+          "from_block": "shell",
+          "measurement": "back_armhole",
+          "ease_mm": 20
+        }
+      },
+      "manual_steps": {
+        "sleeves": [
+          "先按前后段分别合褶，保留腋下平段。复量净弧、肩点和袖底，再对接袖窿。"
+        ]
       }
     }
   ]

@@ -13,19 +13,39 @@ build/
 .coverage
 
 # Local runtime artifacts
-*.zprj
-*.zpac
+*.zprj*
+*.zpac*
 *.token
 STOP_SIM
 
 # Local material
 /docs/
+/private/
+/references/
+/samples/
+/sources/
+/local/
 *.md
 !/README.md
-*.zfab
-*.avt
+!/AGENTS.md
+*.zfab*
+*.avt*
 *.obj
 *.fbx
-*.blend
+*.blend*
+*.abc
 *.zip
+*.7z
+*.rar
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.psd
+*.mov
+*.mp4
+*.wav
+*.mp3
+*.srt
+*.vtt
 .env*

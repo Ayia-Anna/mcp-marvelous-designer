@@ -151,7 +151,7 @@ class FakeMDHost:
 
         export_api = SimpleNamespace(
             GetAvatarCount=lambda: 1,
-            GetAvatarNameListW=lambda: ["FV2.1_Mia"],
+            GetAvatarNameListW=lambda: ["TestAvatar"],
             GetAvatarGenderList=lambda: ["Female"],
             ExportZPrjW=lambda p, _thumb: p,
             ExportThumbnail3DW=export_thumbnail_3d_w,
@@ -174,8 +174,8 @@ class FakeMDHost:
             GetMajorVersion=lambda: 2025,
             GetMinorVersion=lambda: 1,
             GetPatchVersion=lambda: 107,
-            GetProjectNameW=lambda: "Vest_LookDev",
-            GetProjectFilePathW=lambda: "E:/MD_Workspace/Projects/Vest_LookDev.zprj",
+            GetProjectNameW=lambda: "TestScene",
+            GetProjectFilePathW=lambda: str(host.asset_root / "TestScene.zprj"),
             CheckZPRJForUnsavedChanges=lambda: False,
             SetCamViewPoint=set_cam,
             GetViewPoint=lambda: host.saved_viewpoint,

@@ -4,8 +4,33 @@ from math import cos, hypot, pi, sin
 
 from ..geometry_validator import sample_spline
 from .darts import waist_edge
-from .draft import Draft, Piece
+from .draft import Draft, Piece, Point
 from .fastening import fall
+
+
+def _round_underarm(arm: list[Point], amount: float) -> list[Point]:
+    """Ease the lower armhole towards a horizontal start, keeping both anchors."""
+    if type(amount) not in (int, float) or not 0 <= amount <= 1:
+        raise ValueError("underarm_rounding must be between 0 and 1.")
+    if not amount:
+        return arm
+    # MD curve points interpolate the edge. Just flattening the first control
+    # makes the spline dip below the armpit. Ease several successive spans and
+    # fade the correction to zero at the second original control.
+    points = sample_spline(arm, samples_per_span=4)
+    side, low = arm[0]
+    rise = arm[2][1] - low
+    rounded = [arm[0]]
+    # For very narrow armscyes cap the first slope at 1:20, then bound the
+    # growth of successive heights to avoid a reversal in the interpolant.
+    limit = (side - points[1][0]) / 20
+    for x, y in points[1:-1]:
+        h = y - low
+        target = min(limit, h * (1 - max(0, 1 - h / rise) ** 3))
+        rounded.append((x, y + amount * (target - h)))
+        limit *= 5
+    rounded.append(arm[-1])
+    return rounded
 
 
 def bodice(d: Draft, m: dict) -> None:
@@ -57,6 +82,7 @@ def bodice(d: Draft, m: dict) -> None:
             (shoulder - 0.08 * (side - shoulder), under + 0.40 * (tip - under)),
             (shoulder, tip),
         ]
+        arm = _round_underarm(arm, m.get("underarm_rounding", 0))
         p = Piece(name, (-flat, 0))
         waist_edge(d, p, flat, 0, 1, dict(m, dart_intake=intake), under)
         p.edge("side_r", (side, under))
@@ -92,6 +118,13 @@ def sleeves(d: Draft, m: dict) -> None:
         front = back = target / 2
     elif not front or not back or abs(front + back - target) > 0.01:
         raise ValueError("Supply front_armhole and back_armhole together, summing to armhole.")
+    ratio = m.get("cap_ratio", 1)
+    front, back = front * ratio, back * ratio
+    if ratio != 1:
+        d.finishing.append(
+            "The two cap arcs deliberately differ from their armholes. Test stretch and recovery "
+            "on both sides of the shoulder before accepting these seam lengths."
+        )
     half = (m["upper_arm"] + m["arm_ease"]) / 2
     cuff = m["cuff"] / 2
     length = m["sleeve_length"]
@@ -162,8 +195,8 @@ def sleeves(d: Draft, m: dict) -> None:
         name = "Sleeve" + side.upper()
         d.sew(name, "side_front", name, "side_back")
         if attached:
-            d.sew("Front", "arm_" + side, name, "cap_front")
-            d.sew("Back", "arm_" + opposite, name, "cap_back")
+            d.sew("Front", "arm_" + side, name, "cap_front", gather=ratio != 1)
+            d.sew("Back", "arm_" + opposite, name, "cap_back", gather=ratio != 1)
 
 
 def collar(d: Draft, m: dict) -> None:

@@ -22,7 +22,7 @@ from .fold_copy import (
 )
 from .native_properties import PatternProperties, inspect_properties, property_changes
 from .native_seams import inspect_seams, seam_changes
-from .panel_surface import FollowPanel, MaterialSurface, Placement, map_panel
+from .panel_surface import FollowPanel, LocalOffset, MaterialSurface, Placement, map_panel
 from .spatial import bounds
 
 
@@ -294,6 +294,10 @@ def _plan(pac, edits, seams, skin, preview):
                         selected[spec.host] = base
                     surfaces[spec.host] = MaterialSurface(base.uv, base.xyz, base.faces)
                 mesh.xyz = surfaces[spec.host].follow(mesh.uv, spec)
+            elif isinstance(spec, LocalOffset):
+                if not state["draped"]:
+                    raise ValueError("A local offset requires an already placed panel.")
+                mesh.xyz = spec.apply(mesh.uv, mesh.xyz)
             else:
                 mesh.xyz = map_panel(mesh.uv, spec)
             if edit.clearance_mm is not None:

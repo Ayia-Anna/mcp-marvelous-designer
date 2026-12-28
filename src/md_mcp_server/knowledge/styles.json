@@ -24,28 +24,26 @@
     },
     {
       "id": "style.waisted",
-      "revision": 1,
+      "revision": 2,
       "title": "收腰半圆摆连衣裙",
       "terms": [
         "连衣裙",
         "收腰连衣裙",
         "收腰裙",
         "半圆裙摆连衣裙",
-        "后开襟连衣裙",
-        "短袖翻领连衣裙",
-        "分片翻领连衣裙",
+        "半圆摆",
         "fit and flare dress",
         "half circle dress",
         "waisted dress"
       ],
       "category": "dress",
       "combination": "combine.arc_waist",
-      "applies": "后中留开口，双层小翻领分左右接入。短袖另接翻折带，收省后的腰线接半圆摆，接缝上覆窄贴带。",
-      "check": "贴带平顺且不承担裙身重量。检查后开口、肩颈、袖口净围和斜向垂落后的下摆。"
+      "applies": "合省后的净腰承托弧摆。按腰线位置、活动量和目标下摆调整扇片。",
+      "check": "接摆后复量净腰和前后平衡，检查侧缝与自由下摆。"
     },
     {
       "id": "style.shirt_dress",
-      "revision": 1,
+      "revision": 2,
       "title": "通襟捏褶连衣裙",
       "terms": [
         "连衣裙",
@@ -53,19 +51,14 @@
         "衬衣裙",
         "通长对襟连衣裙",
         "对襟连衣裙",
-        "V 领连衣裙",
-        "泡泡袖连衣裙",
-        "蓬袖连衣裙",
         "shirt dress",
         "shirtdress",
-        "v neck dress",
-        "puff sleeve dress",
         "button front dress"
       ],
       "category": "dress",
       "combination": "combine.tucked_opening",
-      "applies": "V 领通长对襟配连片尖翻领和后领贴边，腰线与袖山分区捏褶，袖口连裁翻回，独立扣饰另装。",
-      "check": "门襟上下延续，腰省和侧胸省共同塑形。抬臂后复查袖山褶量、腰线与两侧领尖。"
+      "applies": "前中门襟跨过腰线，按净腰弧分区捏褶。领形和开合方式独立选择。",
+      "check": "检查前中搭量、腰褶分布和穿脱净空。"
     },
     {
       "id": "style.balloon",
@@ -185,6 +178,131 @@
       "combination": "combine.waves",
       "applies": "开放折口配合弧形下摆形成起伏。",
       "check": "折向交替且各段没有被压平。"
+    },
+    {
+      "id": "style.hooded",
+      "revision": 2,
+      "title": "落肩连帽卫衣",
+      "terms": [
+        "卫衣",
+        "连帽卫衣",
+        "带帽卫衣",
+        "落肩卫衣",
+        "宽松卫衣",
+        "连帽衫",
+        "帽衫",
+        "套头连帽衫",
+        "帽T",
+        "hoodie",
+        "hooded sweatshirt",
+        "hooded pullover",
+        "drop shoulder hoodie",
+        "sweatshirt",
+        "套头卫衣",
+        "连帽套衫",
+        "落肩连帽衫",
+        "hoody"
+      ],
+      "category": "top",
+      "combination": "combine.relaxed",
+      "parameters": {
+        "shell": {
+          "hood_enabled": 1
+        }
+      },
+      "applies": "外延肩线的装袖上衣，配分段连帽、独立袖口与摆带，前侧可加贯通贴袋。",
+      "check": "检查肩袖衔接、帽重对后领的影响、收口通过量。选装贴袋时复查开口和承重。"
+    },
+    {
+      "id": "style.vest",
+      "revision": 1,
+      "title": "V 领马甲",
+      "terms": [
+        "马甲",
+        "背心",
+        "西装马甲",
+        "坎肩",
+        "无袖背心",
+        "waistcoat",
+        "vest",
+        "tailored vest"
+      ],
+      "category": "top",
+      "combination": "combine.sleeveless",
+      "applies": "无袖上衣，V 形前领，按需另做搭门、腰省与衬里。",
+      "check": "按实际内层检查袖窿、后腰和开襟。"
+    },
+    {
+      "id": "style.shirt",
+      "revision": 1,
+      "title": "长袖翻领衬衫",
+      "terms": [
+        "衬衫",
+        "衬衣",
+        "长袖衬衣",
+        "长袖衬衫",
+        "翻领衬衣",
+        "shirt",
+        "collared shirt",
+        "long sleeve shirt",
+        "button up shirt"
+      ],
+      "category": "top",
+      "combination": "combine.shirting",
+      "applies": "领座与翻片先后安装，装袖长度按收口选型。开襟及袖衩另配。",
+      "check": "抬臂、弯肘回位后看肩领与袖口。"
+    },
+    {
+      "id": "style.jacket",
+      "revision": 2,
+      "title": "翻驳领外套",
+      "terms": [
+        "西装",
+        "西服",
+        "外套",
+        "西装外套",
+        "单西",
+        "西服上衣",
+        "夹克",
+        "blazer",
+        "jacket",
+        "tailored jacket",
+        "suit jacket",
+        "sport coat",
+        "双排扣外套",
+        "单排扣外套",
+        "双排扣西装",
+        "戗驳领外套",
+        "peak lapel jacket",
+        "single breasted jacket",
+        "double breasted jacket",
+        "double-breasted jacket"
+      ],
+      "category": "outerwear",
+      "combination": "combine.opening",
+      "applies": "按前身是否连裁选择翻驳结构。区分敞穿与扣合，按需另配单排或双排搭门、支撑和活动口。",
+      "check": "内件恢复后检查驳折、肩线和下摆活动量。"
+    },
+    {
+      "id": "style.trousers",
+      "revision": 1,
+      "title": "分腿长裤",
+      "terms": [
+        "长裤",
+        "裤子",
+        "西裤",
+        "阔腿裤",
+        "直筒裤",
+        "长西裤",
+        "trousers",
+        "pants",
+        "slacks",
+        "wide leg trousers"
+      ],
+      "category": "trousers",
+      "combination": "combine.legs",
+      "applies": "四片裤身分别处理前后裆、臀围和脚口。按需要另配腰头和腰褶。",
+      "check": "复核坐裆、腰口支撑与膝踝活动。"
     }
   ]
 }

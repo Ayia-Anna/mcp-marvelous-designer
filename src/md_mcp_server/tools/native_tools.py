@@ -82,6 +82,7 @@ def register_native_tools(mcp, client, config, knowledge=None):
         description=(
             "Read a saved authorized MD 2025.1.107 .zprj without opening it. Inspect named editable meshes, world and material bounds, "
             "pins, thickness, fold and elastic lines with zero-based indices, mesh mapping, native seam sides and flags. "
+            "Line editability refers to md_prepare_native_copy. For whole-polyline angles, check the line reason for md_prepare_fold_copy guidance. "
             "Omit pattern_names for all fabric panels, use [] for seams alone or include_seams=false for panels alone. "
             "Use this before md_prepare_native_copy, and on a fresh save after reopening."
         ),
@@ -107,9 +108,15 @@ def register_native_tools(mcp, client, config, knowledge=None):
             "First use md_inspect_native_project. edits contain pattern_name and placement and/or properties. "
             "kind=wrap uses stations from md_measure_support_sections or custom (t=0 bottom to 1 top, center_mm, radii_mm across/depth, sweep_deg over full material bounds). "
             "up and front orient each frame, +Y and +Z by default. Negative turn_deg folds turn_mm of bottom edge inward. "
+            "For a mirrored lining set wrap.reverse_u=true with the same axes and smaller radii. Verify winding and gaps. "
             "kind=plane maps center_mm. kind=follow uses host name, center_uv_mm relative to host material bounds bottom center and signed offset_mm along the face. "
+            "kind=local_offset moves an already placed panel by world delta_mm=[x,y,z] at center_uv_mm relative to its material bounds bottom center. "
+            "radii_mm=[u,v] controls Gaussian falloff (37% on the ellipse). Use a nonzero shift no longer than the smaller radius. "
+            "Nearby UV regions across cuts can move too. This changes the starting shape once, with no ongoing force. "
             "Optional per-placement clearance_mm samples the CURRENT single outward oriented avatar and requires expected_revision. Check that it matches the saved scene. "
-            "properties.lines use scope edge or internal, index, optional elastic_enabled, ratio 0.01..1, raw strength K or internal angle degrees. "
+            "properties.lines target one editable straight contour edge (scope=edge) or one open straight internal segment (scope=internal) by zero-based index. "
+            "Set elastic_enabled, ratio 0.01..1, raw strength K or internal angle in degrees. "
+            "For a single angle on a whole editable internal polyline use md_prepare_fold_copy with expected_line_count and expected_angle. Polyline elastic edits are unsupported. "
             "Seams use group index and optional expected_name, angle, bending_scale, turned. Review before/after, placement_crossings (listed cloth only) and any clearance shortfall, then repeat with dry_run=false and preview_id. "
             "Does not open or simulate. Open the new copy, inspect views and surface crossings before loading and after free drape."
         ),

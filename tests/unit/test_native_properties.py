@@ -43,42 +43,46 @@ def _matrix(dx, dy):
     return _map(m3Matrix=(13, struct.pack("<9f", 1, 0, 0, 0, 1, 0, dx, dy, 1)))
 
 
-def _sample(*, ids=(2, 3, 4), fault="", strength=10_000_000):
+def _sample(*, ids=(2, 3, 4), fault="", strength=10_000_000, polyline=False):
     off, on = (1, b"\0"), (1, b"\1")
     pts = _items(*(_map(v2Position=(10, struct.pack("<ff", x, 0))) for x in (0, 10)))
 
-    def segment(path):
-        return _items(
-            _map(
-                iLineType=(4, bytes(4)),
-                uiStartPointIndex=_u(0),
-                uiEndPointIndex=_u(1),
-                bEditable=off if fault == "readonly" else on,
-                bLockState=on if fault == "locked" else off,
-                bMirroredLine=off,
-                bRubberBand=(1, b"\2") if fault == "flag" else off,
-                fRubberBandRatio=(4, bytes(4)) if fault == "type" else _float(0.7),
-                fRubberBandK=_float(strength),
-                listMeshPoint=_items(
-                    *(_map(uiMeshPointIndex=_u(i), bMeshEdgeList=on) for i in path)
-                ),
-            )
+    def segment(path, start=0):
+        if fault == "missing_flags" and start:
+            return _map(uiStartPointIndex=_u(start), uiEndPointIndex=_u(start + 1))
+        return _map(
+            iLineType=(4, bytes(4)),
+            uiStartPointIndex=_u(start),
+            uiEndPointIndex=_u(start + 1),
+            bEditable=off if fault == "readonly" else on,
+            bLockState=on if fault == "locked" or (start and fault == "last_locked") else off,
+            bMirroredLine=on if fault == "mirror" else off,
+            bRubberBand=(1, b"\2") if fault == "flag" else off,
+            fRubberBandRatio=(4, bytes(4)) if fault == "type" else _float(0.7),
+            fRubberBandK=_float(strength),
+            listMeshPoint=_items(*(_map(uiMeshPointIndex=_u(i), bMeshEdgeList=on) for i in path)),
         )
 
     contour = _map(
         mapTransformer2D=_matrix(-20, 30),
         bPartialPropertyExist=off,
-        bHalfSymmetric=off,
+        bHalfSymmetric=on if fault == "symmetric" else off,
         listPoint=pts,
-        listLine=segment([0, 1]),
+        listLine=_items(segment([0, 1])),
     )
+    if polyline:
+        pts = _items(*(_map(v2Position=(10, struct.pack("<ff", x, 0))) for x in (0, 5, 10)))
     inner = _map(
         mapTransformer2D=_matrix(0, 5),
         listPoint=pts,
-        listLine=segment(ids),
+        listLine=_items(segment(ids[:2]), segment(ids[1:], 1))
+        if polyline
+        else _items(segment(ids)),
         fInnerRestSineAngle=_float(0),
         bHole=on if fault == "hole" else off,
-        bButtonShape=off,
+        bButtonShape=on if fault == "button" else off,
+        bClosed=on if fault == "closed" else off,
+        bPartialPropertyExist=on if fault == "partial" else off,
     )
     verts = (-20, 30, -10, 30, -20, 35, -15, 36 if fault == "detour" else 35, -10, 35)
     indices = (0, 1, 3, 0, 3, 2, 1, 4, 8 if fault == "triangle" else 3)
@@ -182,6 +186,44 @@ def test_unrelated_unmapped_line_does_not_block_valid_edge():
     assert preview["after"]["lines"][0]["scope"] == "edge"
     assert not preview["after"]["lines"][0]["elastic_enabled"]
     assert len(preview["after"]["lines"]) == 1
+
+
+@pytest.mark.parametrize("change", [dict(angle=81), dict(ratio=0.8), dict(angle=81, ratio=0.8)])
+def test_polyline_points_to_shape_wide_angles_only(change):
+    pattern = _pattern(_sample(polyline=True))
+    inner, edge = inspect_properties(pattern)["lines"]
+    assert not inner["editable"] and edge["editable"]
+    assert "md_prepare_fold_copy" in inner["reason"]
+    assert "entire polyline" in inner["reason"] and "expected_angle" in inner["reason"]
+    assert "Polyline elastic edits are unsupported" in inner["reason"]
+    edits = PatternProperties(lines=[dict(scope="internal", index=0, **change)])
+    with pytest.raises(ValueError) as exc:
+        property_changes(pattern, edits)
+    assert str(exc.value) == "internal 0: " + inner["reason"]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "hole",
+        "button",
+        "closed",
+        "partial",
+        "symmetric",
+        "mirror",
+        "readonly",
+        "last_locked",
+        "missing_flags",
+    ],
+)
+def test_protected_polyline_does_not_recommend_another_writer(fault):
+    pattern = _pattern(_sample(polyline=True, fault=fault))
+    inner = inspect_properties(pattern)["lines"][0]
+    assert not inner["editable"] and "md_prepare_fold_copy" not in inner["reason"]
+    with pytest.raises(ValueError, match="internal 0"):
+        property_changes(
+            pattern, PatternProperties(lines=[dict(scope="internal", index=0, angle=90)])
+        )
 
 
 def test_invalid_triangle_and_line_indices_fail():
